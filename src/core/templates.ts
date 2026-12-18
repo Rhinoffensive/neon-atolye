@@ -152,17 +152,80 @@ function star(cx: number, cy: number, outer: number, inner: number, tipR: number
   return rounded(pts, [tipR, innerR]);
 }
 
+/**
+ * Closed rounded rectangle (corners R`r`) for one strip loop. The seam, where both strip ends
+ * meet, goes mid-bottom; if the bottom is too short to keep the end caps straight (narrow bars),
+ * it goes low on the left side instead.
+ */
+function box(x0: number, y0: number, x1: number, y1: number, r: number): string {
+  const L = (x: number, y: number) => `L${pt([x, y])}`;
+  const A = (x: number, y: number) => `A${r} ${r} 0 0 1 ${pt([x, y])}`;
+  const left = L(x0, y0 + r) + A(x0 + r, y0);
+  const top = L(x1 - r, y0) + A(x1, y0 + r);
+  const right = L(x1, y1 - r) + A(x1 - r, y1);
+  const bottom = L(x0 + r, y1) + A(x0, y1 - r);
+  return x1 - x0 - 2 * r >= 20
+    ? `M${pt([(x0 + x1) / 2, y1])}${bottom}${left}${top}${right}Z`
+    : `M${pt([x0, y1 - r - 10])}${left}${top}${right}${bottom}Z`;
+}
+
 const C = {
   yellow: '#ffb31a',
   red: '#ff2a3a',
   pink: '#ff3fb4',
   ice: '#3aa0ff',
+  blue: '#2f6bff',
   green: '#2dff6a',
   white: '#e8f4ff',
   warm: '#ffd9a0',
   orange: '#ff6a1a',
   purple: '#a64dff',
 };
+
+/**
+ * Audio equalizer: bars with peak blocks stacked on top, a rainbow across the columns that turns
+ * warmer towards the peaks. Every bar and block is its own closed loop (R15 corners, 18 mm dark
+ * between neighbours). Loop heights are chosen so that at this size each strip lights a whole
+ * number of 25 mm cut units: 14 mm of a loop goes to its seam (8 + 4 mm end caps, 2 mm gap), so
+ * no extra dark tail is left next to the seam.
+ */
+function equalizer(): TemplatePart[] {
+  const r = 15;
+  const gap = 24; // centreline to centreline
+  const base = 446; // bottom of the bars
+  const height = (w: number, units: number) => (25 * units + 14.3 + (8 - 2 * Math.PI) * r) / 2 - w;
+  // width, then the loops from the bottom up as [cut units, colour]
+  const columns: [number, [number, string][]][] = [
+    [66, [[12, C.red], [7, C.red]]],
+    [66, [[16, C.yellow], [7, C.yellow], [7, C.orange], [7, C.red]]],
+    [32, [[9, C.green], [5, C.green]]],
+    [66, [[18, C.green], [7, C.green], [7, C.yellow], [7, C.orange], [7, C.red]]],
+    [32, [[10, C.blue]]],
+    [66, [[19, C.blue], [7, C.ice], [7, C.ice]]],
+    [66, [[15, C.purple], [7, C.blue]]],
+  ];
+  const paths = new Map<string, string>();
+  let x = 3;
+  for (const [w, loops] of columns) {
+    let y1 = base;
+    for (const [units, color] of loops) {
+      const y0 = y1 - height(w, units);
+      paths.set(color, (paths.get(color) ?? '') + box(x, y0, x + w, y1, r));
+      y1 = y0 - gap;
+    }
+    x += w + gap;
+  }
+  const names: [string, string][] = [
+    [C.red, 'Kırmızı'],
+    [C.orange, 'Turuncu'],
+    [C.yellow, 'Sarı'],
+    [C.green, 'Yeşil'],
+    [C.ice, 'Buz mavisi'],
+    [C.blue, 'Mavi'],
+    [C.purple, 'Mor'],
+  ];
+  return names.map(([color, name]) => ({ name, color, d: paths.get(color)! }));
+}
 
 const face = circle(150, 150, 140, 90);
 
@@ -442,6 +505,12 @@ export const TEMPLATES: NeonTemplate[] = [
           ]),
       },
     ],
+  },
+  {
+    id: 'equalizer',
+    name: 'Ekolayzır',
+    emoji: '🎚️',
+    parts: equalizer(),
   },
   {
     id: 'flame',

@@ -5,7 +5,7 @@
 LED neon flex tabelaları tasarlamak, **yapım planını** çıkarmak ve sonucu önizlemek için web aracı. Önizleme masaüstünde yapılır, AR ile duvarda görmek Android telefonda çalışır.
 
 - **Tasarım:** Türkçe karakterleri tam olan tek-çizgi fontlarla yazı yazılır (EMS Allure / Readability / Tech / Felix / Nixish, Hershey Script / Sans). Ayrıca serbest çizim ve SVG içe aktarma var.
-- **Şablonlar:** 16 hazır neon çizim (gülen yüz, göz kırpan, havalı, kalp, yıldız, şimşek, bira, kuru kafa, kahve, kokteyl, dondurma, basketbol, ay yıldız, nota, alev, taç). Hepsi 6 mm şerit için çizildi ve varsayılan boyutta planlayıcıdan hatasız geçer. Çok renkli şablonlar renk başına bir şerit profili açar; parçalar grup olarak birlikte taşınır ve boyutlanır.
+- **Şablonlar:** 17 hazır neon çizim (gülen yüz, göz kırpan, havalı, kalp, yıldız, şimşek, bira, kuru kafa, kahve, kokteyl, dondurma, basketbol, ay yıldız, nota, ekolayzır, alev, taç). Hepsi 6 mm şerit için çizildi ve varsayılan boyutta planlayıcıdan hatasız geçer. Çok renkli şablonlar renk başına bir şerit profili açar; parçalar grup olarak birlikte taşınır ve boyutlanır.
 - **Plan:** Şeridin fiziğine göre hesaplanır:
   - parçalar, 25 mm'lik kesim birimleri ve uç kapakları. Besleme ucu her zaman kesim işaretinden kesilir; kör uç (profilde açıksa) iki işaret arasından da kesilebilir: yarım kalan birim yanmaz ama şerit gövdesi çizime tam oturur, köşe/kesişim/ek yerlerinde gereksiz boşluk kalmaz;
   - köşelerin yuvarlatılması ya da kesilmesi;

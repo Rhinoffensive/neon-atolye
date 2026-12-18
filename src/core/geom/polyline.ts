@@ -227,9 +227,13 @@ export function rdp(pts: Vec[], eps: number): Vec[] {
     const B = pts[b];
     const dx = B.x - A.x;
     const dy = B.y - A.y;
-    const l = Math.hypot(dx, dy) || 1e-12;
+    const l = Math.hypot(dx, dy);
     for (let i = a + 1; i < b; i++) {
-      const d = Math.abs((pts[i].x - A.x) * dy - (pts[i].y - A.y) * dx) / l;
+      // a closed ring starts and ends on the same point: measure the distance to that point
+      const d =
+        l > 1e-9
+          ? Math.abs((pts[i].x - A.x) * dy - (pts[i].y - A.y) * dx) / l
+          : Math.hypot(pts[i].x - A.x, pts[i].y - A.y);
       if (d > maxD) {
         maxD = d;
         idx = i;
