@@ -3,11 +3,14 @@
  * template is drawn for 6 mm strip: bends >= R12, strands >= 8 mm apart, pieces >= one cut unit.
  * Each part becomes one path item in its own colour; parts of a template move/scale together.
  */
+import type { Channel } from './model/types';
 
 export interface TemplatePart {
   name: string;
   color: string;
   d: string;
+  /** RGB controller output the part is wired to (animated templates); none = always lit */
+  channel?: Channel;
 }
 
 export interface NeonTemplate {
@@ -15,34 +18,36 @@ export interface NeonTemplate {
   name: string;
   emoji: string;
   parts: TemplatePart[];
+  /** animated template: the remote pattern and speed that play it, and what it shows */
+  anim?: { mode: 'jump3' | 'fade3'; speed: number; tip: string };
 }
 
-type Pt = [number, number];
+export type Pt = [number, number];
 const RAD = Math.PI / 180;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const pt = (p: Pt) => `${r2(p[0])} ${r2(p[1])}`;
-const polar = (cx: number, cy: number, r: number, deg: number): Pt => [cx + r * Math.cos(deg * RAD), cy + r * Math.sin(deg * RAD)];
+export const polar = (cx: number, cy: number, r: number, deg: number): Pt => [cx + r * Math.cos(deg * RAD), cy + r * Math.sin(deg * RAD)];
 
 /** Closed circle; the strip's seam sits at `seamDeg` (0 = right, 90 = bottom). */
-function circle(cx: number, cy: number, r: number, seamDeg = 90): string {
+export function circle(cx: number, cy: number, r: number, seamDeg = 90): string {
   const a = polar(cx, cy, r, seamDeg);
   const b = polar(cx, cy, r, seamDeg + 180);
   return `M${pt(a)}A${r} ${r} 0 1 1 ${pt(b)}A${r} ${r} 0 1 1 ${pt(a)}Z`;
 }
 
 /** Arc from angle a0 to a1 (degrees; increasing = clockwise on screen). */
-function arc(cx: number, cy: number, r: number, a0: number, a1: number): string {
+export function arc(cx: number, cy: number, r: number, a0: number, a1: number): string {
   const sweep = a1 > a0 ? 1 : 0;
   const large = Math.abs(a1 - a0) > 180 ? 1 : 0;
   return `M${pt(polar(cx, cy, r, a0))}A${r} ${r} 0 ${large} ${sweep} ${pt(polar(cx, cy, r, a1))}`;
 }
 
-function poly(points: Pt[], closed = false): string {
+export function poly(points: Pt[], closed = false): string {
   return points.map((p, i) => `${i ? 'L' : 'M'}${pt(p)}`).join('') + (closed ? 'Z' : '');
 }
 
 /** Catmull-Rom spline through the points, written as cubic Beziers. */
-function smooth(points: Pt[], closed = false): string {
+export function smooth(points: Pt[], closed = false): string {
   const n = points.length;
   const P = (i: number): Pt => {
     if (closed) return points[((i % n) + n) % n];
@@ -69,7 +74,7 @@ function smooth(points: Pt[], closed = false): string {
  * cut there). Neighbouring fillets share an edge, so they shrink together if they would overlap.
  * Closed shapes start mid-edge (that is where the strip's seam goes).
  */
-function rounded(points: Pt[], radius: number | number[], closed = true): string {
+export function rounded(points: Pt[], radius: number | number[], closed = true): string {
   const n = points.length;
   const rad = (i: number) => (Array.isArray(radius) ? radius[i % radius.length] : radius);
   const idx = (i: number) => ((i % n) + n) % n;
@@ -133,7 +138,7 @@ function rounded(points: Pt[], radius: number | number[], closed = true): string
 }
 
 /** Closed ellipse as a dense polyline; the seam sits at `seamDeg` of the unrotated ellipse. */
-function ellipse(cx: number, cy: number, rx: number, ry: number, rotDeg: number, seamDeg = 0, n = 96): string {
+export function ellipse(cx: number, cy: number, rx: number, ry: number, rotDeg: number, seamDeg = 0, n = 96): string {
   const c = Math.cos(rotDeg * RAD);
   const s = Math.sin(rotDeg * RAD);
   const pts: Pt[] = [];
@@ -146,7 +151,7 @@ function ellipse(cx: number, cy: number, rx: number, ry: number, rotDeg: number,
   return poly(pts.slice(0, -1), true);
 }
 
-function star(cx: number, cy: number, outer: number, inner: number, tipR: number, innerR: number): string {
+export function star(cx: number, cy: number, outer: number, inner: number, tipR: number, innerR: number): string {
   const pts: Pt[] = [];
   for (let i = 0; i < 10; i++) pts.push(polar(cx, cy, i % 2 ? inner : outer, -90 + i * 36));
   return rounded(pts, [tipR, innerR]);
@@ -157,7 +162,7 @@ function star(cx: number, cy: number, outer: number, inner: number, tipR: number
  * meet, goes mid-bottom; if the bottom is too short to keep the end caps straight (narrow bars),
  * it goes low on the left side instead.
  */
-function box(x0: number, y0: number, x1: number, y1: number, r: number): string {
+export function box(x0: number, y0: number, x1: number, y1: number, r: number): string {
   const L = (x: number, y: number) => `L${pt([x, y])}`;
   const A = (x: number, y: number) => `A${r} ${r} 0 0 1 ${pt([x, y])}`;
   const left = L(x0, y0 + r) + A(x0 + r, y0);
@@ -169,7 +174,7 @@ function box(x0: number, y0: number, x1: number, y1: number, r: number): string 
     : `M${pt([x0, y1 - r - 10])}${left}${top}${right}${bottom}Z`;
 }
 
-const C = {
+export const C = {
   yellow: '#ffb31a',
   red: '#ff2a3a',
   pink: '#ff3fb4',

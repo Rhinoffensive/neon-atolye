@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf';
-import type { Doc, Piece, PlanResult, StripProfile } from '../model/types';
+import type { Channel, Doc, Piece, PlanResult, StripProfile } from '../model/types';
 import type { Vec } from '../geom/vec';
 import { cumLengths, pointAt, tangentAt, rdp, slice } from '../geom/polyline';
 import { stepText, unitsLabel, cutInstruction } from '../plan/bends';
@@ -259,6 +259,9 @@ export function buildTemplatePdf(doc: Doc, plan: PlanResult, fonts: PdfFontData 
   FONT = fonts ? 'Body' : 'helvetica'; // tests fall back to the built-in font (no Turkish glyphs)
   pdf.setFont(FONT, 'normal');
   const profiles = new Map(doc.profiles.map((p) => [p.id, p]));
+  // RGB controller output of each piece (via its item); none = straight to the power supply
+  const items = new Map(doc.items.map((i) => [i.id, i]));
+  const outOf = (pc: Piece) => items.get(pc.itemId)?.channel;
   const b = plan.bounds;
   const bd = doc.settings.board;
   const pad = 15;
@@ -324,6 +327,22 @@ export function buildTemplatePdf(doc: Doc, plan: PlanResult, fonts: PdfFontData 
       y,
     );
   }
+  if (plan.pieces.some(outOf)) {
+    const list = (ch: Channel | undefined) =>
+      plan.pieces
+        .filter((pc) => outOf(pc) === ch)
+        .map((pc) => `P${pc.no}`)
+        .join(', ');
+    const groups = (['R', 'G', 'B'] as const).filter((c) => list(c)).map((c) => `${c} çıkışı ${list(c)}`);
+    if (list(undefined)) groups.push(`doğrudan adaptöre ${list(undefined)}`);
+    y += 4.6;
+    const lines = pdf.splitTextToSize(
+      `RGB kontrolcü (her parçanın + ucu V+'ya, − ucu çıkışına): ${groups.join(' · ')}`,
+      A4.w - 2 * MARGIN - 10,
+    ) as string[];
+    pdf.text(lines, MARGIN + 7, y);
+    y += 3.8 * (lines.length - 1);
+  }
   y += 8;
   // issues
   // errors first, so they are never cut off by the "… more" line
@@ -370,7 +389,7 @@ export function buildTemplatePdf(doc: Doc, plan: PlanResult, fonts: PdfFontData 
     pdf.setLineWidth(0.1);
     pdf.line(MARGIN + 2, y - 3.2, A4.w - MARGIN - 2, y - 3.2);
     pdf.text(`P${pc.no}`, cols[0], y);
-    pdf.text(p.name, cols[1], y);
+    pdf.text(outOf(pc) ? `${p.name} · ${outOf(pc)}` : p.name, cols[1], y);
     pdf.text(unitsLabel(pc), cols[2], y);
     pdf.text(fmtCm(pc.stripLength), cols[3], y);
     pdf.text(`${END_TR[pc.startKind]} → ${END_TR[pc.endKind]}`, cols[4], y);
@@ -393,7 +412,12 @@ export function buildTemplatePdf(doc: Doc, plan: PlanResult, fonts: PdfFontData 
     pdf.setFont(FONT, 'bold');
     pdf.setFontSize(10);
     pdf.setTextColor(0);
-    pdf.text(`P${pc.no} · ${p.name} · ${unitsLabel(pc)} (${fmtCm(pc.stripLength)})${pc.loop ? ' · kapalı harf' : ''}`, MARGIN + 2, y);
+    const out = outOf(pc);
+    pdf.text(
+      `P${pc.no} · ${p.name}${out ? ` · ${out} çıkışı` : ''} · ${unitsLabel(pc)} (${fmtCm(pc.stripLength)})${pc.loop ? ' · kapalı harf' : ''}`,
+      MARGIN + 2,
+      y,
+    );
     pdf.setFont(FONT, 'normal');
     pdf.setFontSize(8);
     pdf.setTextColor(60);

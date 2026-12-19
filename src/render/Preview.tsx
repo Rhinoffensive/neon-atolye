@@ -4,7 +4,7 @@ import { useStore } from '../app/store';
 import { LightEngine } from './lightEngine';
 import { PreviewRenderer, type PreviewParams, type Wall } from './previewRenderer';
 import { Remote } from './Remote';
-import { initialCtrl, outputs, press, type Ctrl, type Key } from '../core/controller';
+import { initialCtrl, outputs, play, press, type Ctrl, type Key } from '../core/controller';
 import { withBoard } from '../core/board';
 import { boundsOf, boundsValid } from '../core/geom/vec';
 
@@ -52,6 +52,10 @@ export default function Preview() {
   const ctrlRef = useRef(ctrl);
   const onKey = (k: Key) => {
     ctrlRef.current = press(ctrlRef.current, k, performance.now() / 1000);
+    setCtrl(ctrlRef.current);
+  };
+  const onPlay = (mode: 'jump3' | 'fade3', speed: number) => {
+    ctrlRef.current = play(ctrlRef.current, mode, speed, performance.now() / 1000);
     setCtrl(ctrlRef.current);
   };
 
@@ -121,7 +125,8 @@ export default function Preview() {
   }, [plan, profiles, standoff]);
 
   // the remote covers part of the view: fit the sign into the larger free part (left of the
-  // remote on wide screens, above it on phones); closing it fits the whole view again
+  // remote on wide screens, above it on phones, below the folded settings bar); closing it fits
+  // the whole view again
   const remoteShown = useRef(false);
   useEffect(() => {
     if (!remote) {
@@ -134,11 +139,13 @@ export default function Preview() {
       const s = useStore.getState();
       const cv = canvasRef.current?.getBoundingClientRect();
       const rm = document.querySelector('.remote')?.getBoundingClientRect();
+      const pp = document.querySelector('.preview-panel')?.getBoundingClientRect();
       const b = withBoard(boundsOf(s.strokes.map((st) => st.pts), 30), s.doc.settings.board);
       if (!cv || !rm || !boundsValid(b)) return;
+      const top = pp ? Math.max(cv.top, pp.bottom + 6) : cv.top;
       const areas = [
-        { w: rm.left - cv.left, h: cv.height, dx: (rm.left - cv.left - cv.width) / 2, dy: 0 },
-        { w: cv.width, h: rm.top - cv.top, dx: 0, dy: (rm.top - cv.top - cv.height) / 2 },
+        { w: rm.left - cv.left, h: cv.bottom - top, dx: (rm.left - cv.left - cv.width) / 2, dy: (top - cv.top) / 2 },
+        { w: cv.width, h: rm.top - top, dx: 0, dy: (top + rm.top - cv.top - cv.bottom) / 2 },
       ].filter((a) => a.w > 80 && a.h > 80);
       if (!areas.length) return;
       const fit = (a: (typeof areas)[number]) => Math.max((b.maxX - b.minX) / (a.w * 0.92), (b.maxY - b.minY) / (a.h * 0.88));
@@ -253,7 +260,11 @@ export default function Preview() {
           <button onClick={savePng}>⬇ PNG</button>
           <button
             className={remote ? 'on' : ''}
-            onClick={() => setRemote(!remote)}
+            onClick={() => {
+              // the remote takes over: fold the settings away so the sign has the room
+              if (!remote) setCollapsed(true);
+              setRemote(!remote);
+            }}
             title="RGB kontrolcü (CT-9150) ve kumandasıyla dene"
           >
             🎛 Kumanda
@@ -318,7 +329,7 @@ export default function Preview() {
         )}
         <p className="muted small">Duvar mesafesi (hale yayılması) Plan ayarlarında: {standoff} mm.</p>
       </div>
-      {remote && <Remote ctrl={ctrl} onKey={onKey} />}
+      {remote && <Remote ctrl={ctrl} onKey={onKey} onPlay={onPlay} />}
     </>
   );
 }

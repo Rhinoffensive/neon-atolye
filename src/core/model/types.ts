@@ -53,6 +53,8 @@ interface ItemBase {
   groupId?: string;
   /** RGB controller output the item's strips are wired to; none = straight to the power supply */
   channel?: Channel;
+  /** id of the gallery template the item was inserted from */
+  template?: string;
 }
 
 /** Output of a 3-channel (RGB) LED controller. */
@@ -124,6 +126,8 @@ export interface DesignStroke {
   id: string;
   itemId: string;
   profileId: string;
+  /** controller output of the item (strokes on different outputs are never joined) */
+  channel?: Channel;
   pts: Vec[];
   closed: boolean;
 }

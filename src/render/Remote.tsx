@@ -14,6 +14,7 @@ import {
   type Key,
 } from '../core/controller';
 import type { Item } from '../core/model/types';
+import { ANIMATED_TEMPLATES } from '../core/animTemplates';
 
 /** The keys as they sit on the remote, row by row. */
 const KEYS: { k: Key; label: string; cls?: string; bg?: string }[] = [
@@ -50,7 +51,15 @@ const KEYS: { k: Key; label: string; cls?: string; bg?: string }[] = [
 const amps = (a: number) => `${a.toLocaleString('tr-TR', { maximumFractionDigits: 1, minimumFractionDigits: 1 })} A`;
 const itemName = (it: Item) => (it.kind === 'text' ? it.text.split('\n')[0] || 'Yazı' : it.name || 'Çizim');
 
-export function Remote({ ctrl, onKey }: { ctrl: Ctrl; onKey: (k: Key) => void }) {
+export function Remote({
+  ctrl,
+  onKey,
+  onPlay,
+}: {
+  ctrl: Ctrl;
+  onKey: (k: Key) => void;
+  onPlay: (mode: 'jump3' | 'fade3', speed: number) => void;
+}) {
   const doc = useStore((s) => s.doc);
   const plan = useStore((s) => s.plan);
   const update = useStore((s) => s.update);
@@ -83,6 +92,8 @@ export function Remote({ ctrl, onKey }: { ctrl: Ctrl; onKey: (k: Key) => void })
     ? channelAmps(plan.pieces, (id) => channelOf.get(id), (id) => profiles.get(id) ?? doc.profiles[0])
     : null;
   const wired = doc.items.some((i) => i.channel);
+  // animated gallery templates in the design: one button plays each the way it is meant to run
+  const shows = ANIMATED_TEMPLATES.filter((t) => t.anim && doc.items.some((i) => i.template === t.id));
   const over = !!load && CHANNELS.some((c) => load[c] > CONTROLLER.ampsPerChannel);
   // the wiring list starts open only while nothing is wired yet
   const [wiringOpen, setWiringOpen] = useState(!wired);
@@ -123,6 +134,20 @@ export function Remote({ ctrl, onKey }: { ctrl: Ctrl; onKey: (k: Key) => void })
               parlaklık {ctrl.bright}/{LEVELS} · hız {ctrl.speed}/{SPEEDS}
             </small>
           </div>
+          {shows.length > 0 && (
+            <div className="remote-play">
+              {shows.map(({ id, emoji, name, anim }) => (
+                <button key={id} onClick={() => onPlay(anim!.mode, anim!.speed)} title={anim!.tip}>
+                  <span>
+                    ▶ {emoji} {name}
+                  </span>
+                  <small>
+                    {anim!.mode.toUpperCase()} · hız {anim!.speed}
+                  </small>
+                </button>
+              ))}
+            </div>
+          )}
           <div className="remote-keys">
             {KEYS.map(({ k, label, cls, bg }) => (
               <button

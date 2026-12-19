@@ -1,4 +1,4 @@
-import type { DesignStroke, EndKind } from '../model/types';
+import type { Channel, DesignStroke, EndKind } from '../model/types';
 import { type Vec, dist } from '../geom/vec';
 import { cumLengths, polyLength, resample, slice, reversed } from '../geom/polyline';
 
@@ -11,6 +11,8 @@ export interface Work {
   strokeId: string;
   itemId: string;
   profileId: string;
+  /** controller output: strips on different outputs are separate pieces even where they touch */
+  channel?: Channel;
   pts: Vec[];
   closed: boolean;
   startKind: EndKind;
@@ -47,6 +49,7 @@ export function makeWork(st: DesignStroke): Work {
     strokeId: st.id,
     itemId: st.itemId,
     profileId: st.profileId,
+    channel: st.channel,
     pts,
     closed,
     startKind: 'free',
@@ -68,7 +71,7 @@ export function joinWorks(works: Work[], tol: number): Work[] {
       if (A.closed) continue;
       for (let b = a + 1; b < list.length; b++) {
         const B = list[b];
-        if (B.closed || B.profileId !== A.profileId) continue;
+        if (B.closed || B.profileId !== A.profileId || B.channel !== A.channel) continue;
         const ends: [0 | 1, 0 | 1][] = [
           [1, 0],
           [1, 1],

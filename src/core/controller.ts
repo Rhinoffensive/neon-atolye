@@ -106,6 +106,10 @@ export const initialCtrl = (): Ctrl => ({
 });
 
 const rate = (speed: number) => Math.pow(1.35, speed - 4);
+
+/** Seconds one JUMP step or one FADE transition takes at the given speed. */
+export const stepSeconds = (mode: 'jump3' | 'jump7' | 'fade3' | 'fade7', speed: number): number =>
+  (mode.startsWith('jump') ? JUMP : FADE) / rate(speed);
 const clock = (s: Ctrl, now: number) => s.c0 + (now - s.t0) * rate(s.speed);
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const tidy = (v: number) => Math.round(clamp(v, 0, 1) * 100) / 100;
@@ -151,6 +155,11 @@ export function press(s: Ctrl, key: Key, now: number): Ctrl {
       return { ...s, mode: 'static', slot: k, diy: s.diy.map((c, j) => (j === k ? ([...s.color] as Rgb) : c)) };
     }
   }
+}
+
+/** Switch on and start a pattern at a speed, as pressing its key and then B/S± would. */
+export function play(s: Ctrl, mode: Exclude<Mode, 'static'>, speed: number, now: number): Ctrl {
+  return { ...s, on: true, mode, speed: clamp(Math.round(speed), 1, SPEEDS), slot: -1, c0: 0, t0: now };
 }
 
 const smooth = (f: number) => f * f * (3 - 2 * f);

@@ -1,5 +1,17 @@
 import { describe, it, expect } from 'vitest';
-import { CONTROLLER, channelAmps, channelForColor, initialCtrl, modeLabel, outputs, press, type Ctrl, type Key } from '../src/core/controller';
+import {
+  CONTROLLER,
+  channelAmps,
+  channelForColor,
+  initialCtrl,
+  modeLabel,
+  outputs,
+  play,
+  press,
+  stepSeconds,
+  type Ctrl,
+  type Key,
+} from '../src/core/controller';
 import { PRESET_COLORS, newDoc } from '../src/core/model/defaults';
 import { planDesign } from '../src/core/plan/planner';
 import { buildStrokes } from '../src/core/model/strokes';
@@ -20,6 +32,20 @@ describe('RGB controller', () => {
     const off = run(['red', 'power', 'green']);
     near(outputs(off, 0), [0, 0, 0]);
     near(outputs(press(off, 'power', 0), 0), [1, 0, 0]);
+  });
+
+  it('▶ plays a pattern at a set speed, switching the controller on', () => {
+    const s = play(run(['red', 'power']), 'jump3', 6, 10);
+    expect(s.on).toBe(true);
+    expect(modeLabel(s, 10)).toBe('JUMP3');
+    expect(s.speed).toBe(6);
+    // one step at speed 6 is 0.8 s / 1.35²
+    const step = stepSeconds('jump3', 6);
+    expect(step).toBeCloseTo(0.8 / 1.35 ** 2, 6);
+    near(outputs(s, 10 + 0.5 * step), [1, 0, 0]);
+    near(outputs(s, 10 + 1.5 * step), [0, 1, 0]);
+    near(outputs(s, 10 + 2.5 * step), [0, 0, 1]);
+    expect(play(initialCtrl(), 'fade3', 99, 0).speed).toBe(8);
   });
 
   it('JUMP3 steps R, G, B; FADE3 blends them', () => {

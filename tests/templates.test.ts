@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { TEMPLATES } from '../src/core/templates';
+import { ANIMATED_TEMPLATES } from '../src/core/animTemplates';
 import { planDesign } from '../src/core/plan/planner';
 import { defaultProfile, defaultSettings, newDoc } from '../src/core/model/defaults';
 import { buildStrokes } from '../src/core/model/strokes';
@@ -7,9 +8,11 @@ import { flattenPath } from '../src/core/geom/svgpath';
 import { rdp } from '../src/core/geom/polyline';
 import type { Doc, PathItem } from '../src/core/model/types';
 
+const ALL = [...ANIMATED_TEMPLATES, ...TEMPLATES];
+
 /** Lay a template out as a document: one path item per part, one strip profile per colour. */
 function templateDoc(id: string): Doc {
-  const t = TEMPLATES.find((x) => x.id === id)!;
+  const t = ALL.find((x) => x.id === id)!;
   const colors = [...new Set(t.parts.map((p) => p.color))];
   const profiles = colors.map((c, i) => defaultProfile({ id: `P${i}`, color: c }));
   const items: PathItem[] = t.parts.map((p, i) => ({
@@ -21,24 +24,25 @@ function templateDoc(id: string): Doc {
     y: 0,
     rotation: 0,
     d: p.d,
+    channel: p.channel,
   }));
   return { version: 1, name: t.name, profiles, items, settings: defaultSettings() };
 }
 
 describe('templates', () => {
   it('every template parses', () => {
-    for (const t of TEMPLATES)
+    for (const t of ALL)
       for (const p of t.parts) expect(flattenPath(p.d).length, `${t.id}/${p.name}`).toBeGreaterThan(0);
   });
 
   it('closed outlines keep their shape when simplified for the canvas', () => {
-    for (const t of TEMPLATES)
+    for (const t of ALL)
       for (const p of t.parts)
         for (const sp of flattenPath(p.d, 0.5).filter((s) => s.closed))
           expect(rdp(sp.pts, 0.03).length, `${t.id}/${p.name}`).toBeGreaterThan(4);
   });
 
-  for (const t of TEMPLATES) {
+  for (const t of ALL) {
     it(`${t.emoji} ${t.name} plans without errors at its default size`, () => {
       const doc = templateDoc(t.id);
       const r = planDesign(buildStrokes(doc, new Map()), doc.profiles, doc.settings);
@@ -54,6 +58,27 @@ describe('templates', () => {
       expect(errs.map((e) => e.message)).toEqual([]);
     });
   }
+
+  it('animated templates use all three outputs and come with the pattern that plays them', () => {
+    expect(ANIMATED_TEMPLATES.length).toBeGreaterThanOrEqual(10);
+    for (const t of ANIMATED_TEMPLATES) {
+      expect(t.anim, t.id).toBeTruthy();
+      const outs = new Set(t.parts.map((p) => p.channel).filter(Boolean));
+      expect([...outs].sort(), t.id).toEqual(['B', 'G', 'R']);
+      // something stays lit between the frames
+      expect(t.parts.some((p) => !p.channel), t.id).toBe(true);
+    }
+    expect(new Set(ALL.map((t) => t.id)).size).toBe(ALL.length);
+  });
+
+  it('animated templates: every planned piece belongs to one frame (or the always-lit part)', () => {
+    for (const t of ANIMATED_TEMPLATES) {
+      const doc = templateDoc(t.id);
+      const r = planDesign(buildStrokes(doc, new Map()), doc.profiles, doc.settings);
+      const frames = new Set(r.pieces.map((p) => doc.items.find((i) => i.id === p.itemId)!.channel ?? '-'));
+      expect([...frames].sort(), t.id).toEqual(['-', 'B', 'G', 'R']);
+    }
+  });
 
   it('🎚️ Ekolayzır: every bar and block is a loop that lights whole cut units', () => {
     const doc = templateDoc('equalizer');

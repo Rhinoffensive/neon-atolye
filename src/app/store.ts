@@ -151,7 +151,15 @@ export function requestPlan(): void {
   }, 60);
 }
 useStore.subscribe((s, prev) => {
-  if (s.doc !== prev.doc) requestPlan();
+  if (s.doc === prev.doc) return;
+  // a plan naming strip profiles the document no longer has (new project, undo across one) is
+  // dropped until the worker has planned the document again: the panels look profiles up by id
+  if (s.plan && s.doc.profiles !== prev.doc.profiles) {
+    const ids = new Set(s.doc.profiles.map((p) => p.id));
+    if (s.plan.pieces.some((p) => !ids.has(p.profileId)) || s.plan.stock.some((x) => !ids.has(x.profileId)))
+      useStore.setState({ plan: null });
+  }
+  requestPlan();
 });
 requestPlan();
 

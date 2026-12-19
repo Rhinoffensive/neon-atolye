@@ -41,6 +41,7 @@ export function buildStrokes(doc: Doc, fonts: FontMap): DesignStroke[] {
         id: `${item.id}#${i}`,
         itemId: item.id,
         profileId: item.profileId,
+        channel: item.channel,
         pts: st.pts.map(tf),
         closed: st.closed,
       });

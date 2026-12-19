@@ -107,6 +107,9 @@ export function defaultText(profileId: string, over: Partial<TextItem> = {}): Te
 /** Strip on hand per colour (mm): what the app's starting project is planned against. */
 const STOCK_ON_HAND: Record<string, number> = { Mavi: 3000, Yeşil: 2000, Sarı: 2000, Amber: 4000, Kırmızı: 3000 };
 
+/** Strip on hand of a preset colour (mm); colours that are not on hand count as a 10 m roll. */
+export const stockOnHand = (colorName?: string): number => (colorName ? STOCK_ON_HAND[colorName] : undefined) ?? 10000;
+
 /** The project the app opens with (and "Yeni proje"): the equalizer for a 100 × 70 cm MDF. */
 export function newDoc(): Doc {
   const groupId = uid('grp');
@@ -118,7 +121,7 @@ export function newDoc(): Doc {
       name: `${part.name} 6 mm`,
       color: part.color,
       jacketColor: preset?.jacket ?? '#f2f4f6',
-      stockMm: STOCK_ON_HAND[part.name] ?? 10000,
+      stockMm: stockOnHand(part.name),
     });
     profiles.push(prof);
     return {

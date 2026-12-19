@@ -792,6 +792,25 @@ svg.strip {
 .remote .rk:active {
   transform: scale(0.93);
 }
+.remote-play {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.remote-play button {
+  font-size: 12px;
+  text-align: left;
+  border-color: var(--accent);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 6px;
+}
+.remote-play button small {
+  color: var(--muted);
+  font-size: 10.5px;
+}
 .remote-wiring {
   display: flex;
   flex-direction: column;
@@ -1050,6 +1069,98 @@ button.accent {
 .tpl-thumb {
   width: 100%;
   aspect-ratio: 1;
+}
+.tpl-card small {
+  font-size: 10.5px;
+  line-height: 1.25;
+  text-align: center;
+}
+.tpl-where {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tpl-section {
+  margin: 2px 0 -4px;
+  font-size: 13px;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.tpl-section span {
+  font-weight: 400;
+}
+/* animated templates: each output's frame takes its turn, as JUMP3 / FADE3 play it */
+.tpl-thumb .ch {
+  opacity: 0.12;
+  animation-duration: var(--cycle, 2.4s);
+  animation-iteration-count: infinite;
+}
+.tpl-thumb.jump3 .ch {
+  animation-timing-function: steps(1, end);
+}
+.tpl-thumb.fade3 .ch {
+  animation-timing-function: ease-in-out;
+}
+.tpl-thumb.jump3 .ch-R {
+  animation-name: jump3-r;
+}
+.tpl-thumb.jump3 .ch-G {
+  animation-name: jump3-g;
+}
+.tpl-thumb.jump3 .ch-B {
+  animation-name: jump3-b;
+}
+.tpl-thumb.fade3 .ch-R {
+  animation-name: fade3-r;
+}
+.tpl-thumb.fade3 .ch-G {
+  animation-name: fade3-g;
+}
+.tpl-thumb.fade3 .ch-B {
+  animation-name: fade3-b;
+}
+@keyframes jump3-r {
+  0% { opacity: 1; }
+  33.333% { opacity: 0.12; }
+  100% { opacity: 0.12; }
+}
+@keyframes jump3-g {
+  0% { opacity: 0.12; }
+  33.333% { opacity: 1; }
+  66.667% { opacity: 0.12; }
+  100% { opacity: 0.12; }
+}
+@keyframes jump3-b {
+  0% { opacity: 0.12; }
+  66.667% { opacity: 1; }
+  100% { opacity: 1; }
+}
+@keyframes fade3-r {
+  0% { opacity: 1; }
+  33.333% { opacity: 0.12; }
+  66.667% { opacity: 0.12; }
+  100% { opacity: 1; }
+}
+@keyframes fade3-g {
+  0% { opacity: 0.12; }
+  33.333% { opacity: 1; }
+  66.667% { opacity: 0.12; }
+  100% { opacity: 0.12; }
+}
+@keyframes fade3-b {
+  0% { opacity: 0.12; }
+  33.333% { opacity: 0.12; }
+  66.667% { opacity: 1; }
+  100% { opacity: 0.12; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tpl-thumb .ch {
+    animation: none;
+    opacity: 1;
+  }
 }
 .field.check {
   justify-content: flex-start;

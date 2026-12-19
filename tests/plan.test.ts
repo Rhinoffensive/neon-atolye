@@ -152,6 +152,18 @@ describe('planner', () => {
     expect(r.issues.filter((i) => i.code === 'tight-bend' && i.severity === 'error')).toHaveLength(0);
   });
 
+  it('touching strokes join into one strip only when they are on the same controller output', () => {
+    const two = (a?: 'R' | 'G', b?: 'R' | 'G') => [
+      { ...line(0, 0, 100, 0, 'a'), itemId: 'A', channel: a },
+      { ...line(100, 0, 200, 0, 'b'), itemId: 'B', channel: b },
+    ];
+    expect(planDesign(two(), [prof], set).pieces.length).toBe(1);
+    expect(planDesign(two('R', 'R'), [prof], set).pieces.length).toBe(1);
+    const r = planDesign(two('R', 'G'), [prof], set);
+    expect(r.pieces.map((p) => p.itemId).sort()).toEqual(['A', 'B']);
+    expect(errors(r)).toEqual([]);
+  });
+
   it('T junction: the stem stops short of the bar', () => {
     const r = planDesign([line(-80, 0, 80, 0, 'bar'), line(0, 0, 0, 100, 'stem')], [prof], set);
     expect(r.pieces).toHaveLength(2);
