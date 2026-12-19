@@ -18,6 +18,7 @@ import { Clearance, type PG, makePG, pgPoint, pgPolyline, pgTangent, sideSamples
 import { bendSteps } from './bends';
 import { planWiring } from './wiring';
 import { ledPitchOf } from '../model/defaults';
+import { boardMargins, neonBounds } from '../board';
 
 let issueSeq = 0;
 const issue = (i: Omit<Issue, 'id'>): Issue => ({ id: `iss${++issueSeq}`, ...i });
@@ -494,6 +495,19 @@ export function planDesign(strokes: DesignStroke[], profilesList: StripProfile[]
   const minScale = Number.isFinite(minR) ? fallback.rMinHard / minR : 0;
 
   const bounds = pieces.length ? boundsOf(pieces.map((p) => p.pts), fallback.width) : emptyBounds();
+
+  if (set.board && pieces.length) {
+    const m = boardMargins(set.board, neonBounds(pieces, (id) => profOf(id).width));
+    const sides: [string, number][] = [
+      ['solda', m.left],
+      ['sağda', m.right],
+      ['üstte', m.top],
+      ['altta', m.bottom],
+    ];
+    const over = sides.filter(([, v]) => v < -0.5).map(([k, v]) => `${k} ${Math.round(-v)} mm`);
+    if (over.length)
+      issues.push(issue({ severity: 'error', code: 'board', message: `Neon MDF panodan taşıyor: ${over.join(', ')}.` }));
+  }
   return {
     pieces,
     holes,

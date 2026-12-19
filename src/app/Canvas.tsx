@@ -7,6 +7,9 @@ import { cumLengths, rdp, catmullRom } from '../core/geom/polyline';
 import { polylineToD } from '../core/geom/svgpath';
 import { uid } from '../core/model/defaults';
 import type { StripProfile } from '../core/model/types';
+import { withBoard } from '../core/board';
+
+const cmNum = (mm: number) => (mm / 10).toLocaleString('tr-TR', { maximumFractionDigits: 1 });
 
 type Drag =
   | { mode: 'pan'; sx: number; sy: number; cx: number; cy: number }
@@ -61,8 +64,8 @@ export function Canvas() {
   }, [strokes, size]);
 
   function fitView() {
-    const st = useStore.getState().strokes;
-    const b = boundsOf(st.map((s) => s.pts), 30);
+    const { strokes: st, doc: d } = useStore.getState();
+    const b = withBoard(boundsOf(st.map((s) => s.pts), 30), d.settings.board);
     if (!boundsValid(b)) return;
     const mm = Math.max((b.maxX - b.minX) / (size.w * 0.9), (b.maxY - b.minY) / (size.h * 0.85));
     setS({ cam: { cx: (b.minX + b.maxX) / 2, cy: (b.minY + b.maxY) / 2, mmPerPx: Math.max(0.03, mm) } });
@@ -269,6 +272,7 @@ export function Canvas() {
     return boundsValid(b) ? b : null;
   }, [selectedItemId, strokes]);
 
+  const board = doc.settings.board;
   const showLabels = px < 0.45;
   const gridMinor = px < 0.25 ? 10 : px < 1.5 ? 50 : 100;
 
@@ -303,6 +307,25 @@ export function Canvas() {
       <rect x={vb.x} y={vb.y} width={vb.w} height={vb.h} fill={view === 'preview' ? 'transparent' : 'url(#grid5)'} />
       {view !== 'preview' && (
       <>
+
+      {/* backing board (MDF) under everything */}
+      {board && (
+        <g>
+          <rect
+            x={board.x}
+            y={board.y}
+            width={board.w}
+            height={board.h}
+            fill={board.color}
+            fillOpacity={0.45}
+            stroke="var(--board)"
+            strokeWidth={1.5 * px}
+          />
+          <text transform={`translate(${board.x} ${board.y}) scale(${px})`} y={-6} className="board-label">
+            MDF {cmNum(board.w)} × {cmNum(board.h)} cm
+          </text>
+        </g>
+      )}
 
       {/* hot spots under everything */}
       {view === 'plan' &&

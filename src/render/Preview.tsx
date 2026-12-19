@@ -29,6 +29,7 @@ export default function Preview() {
   const plan = useStore((s) => s.plan);
   const profiles = useStore((s) => s.doc.profiles);
   const standoff = useStore((s) => s.doc.settings.standoff);
+  const board = useStore((s) => s.doc.settings.board);
   const cam = useStore((s) => s.cam);
   const [params, setParams] = useState(loadParams);
   const [on, setOn] = useState(1);
@@ -89,7 +90,7 @@ export default function Preview() {
       h: canvas.clientHeight * cm.mmPerPx,
     };
     c.engine.render({ on, brightness: params.brightness, time: frame.current.time, flicker: frame.current.flicker });
-    c.preview.render(view, w, h, { ...params, standoff });
+    c.preview.render(view, w, h, { ...params, standoff, board: useStore.getState().doc.settings.board });
   };
 
   // plan / profile changes rebuild geometry
@@ -105,7 +106,7 @@ export default function Preview() {
   useEffect(() => {
     draw();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cam, params, on]);
+  }, [cam, params, on, board]);
 
   useEffect(() => {
     const ro = new ResizeObserver(() => draw());

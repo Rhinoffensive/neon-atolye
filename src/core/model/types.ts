@@ -75,6 +75,16 @@ export interface PathItem extends ItemBase {
 
 export type Item = TextItem | PathItem;
 
+/** Backing board (MDF) the neon is mounted on: mm, top-left corner in design coordinates. */
+export interface Board {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** surface colour, hex */
+  color: string;
+}
+
 export interface PlanSettings {
   /** min gap between strip bodies, mm */
   clearance: number;
@@ -92,6 +102,8 @@ export interface PlanSettings {
   entry: Vec | null;
   /** distance between sign plane and wall (simulation + light spread), mm */
   standoff: number;
+  /** backing board; null = none */
+  board: Board | null;
 }
 
 export interface Doc {
@@ -178,6 +190,7 @@ export interface Issue {
     | 'cross'
     | 'corner-split'
     | 'seam'
+    | 'board'
     | 'empty';
   message: string;
   at?: Vec;

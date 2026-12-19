@@ -4,7 +4,8 @@ import { useStore } from './store';
 import { Num, Section, Select } from './ui';
 import { FONT_LIST } from '../core/text/svgfont';
 import { defaultProfile, defaultText, ledPitchOf, PRESET_COLORS, uid } from '../core/model/defaults';
-import type { Item, PathItem, StripProfile, TextItem } from '../core/model/types';
+import type { Board, Item, PathItem, StripProfile, TextItem } from '../core/model/types';
+import { BOARD_COLORS, boardMargins, centredBoard, neonBounds } from '../core/board';
 import { importSvg, scalePathD } from './importSvg';
 import { boundsOf, boundsValid } from '../core/geom/vec';
 
@@ -146,6 +147,7 @@ export function LeftPanel() {
       )}
 
       <ProfilesSection />
+      <BoardSection />
       <SettingsSection />
     </aside>
   );
@@ -349,6 +351,75 @@ function ProfilesSection() {
         >
           Bu profili sil
         </button>
+      )}
+    </Section>
+  );
+}
+
+const cmTxt = (mm: number) => (mm / 10).toLocaleString('tr-TR', { maximumFractionDigits: 1 });
+
+function BoardSection() {
+  const board = useStore((st) => st.doc.settings.board);
+  const plan = useStore((st) => st.plan);
+  const profiles = useStore((st) => st.doc.profiles);
+  const update = useStore((st) => st.update);
+  const widthOf = (id: string) => (profiles.find((p) => p.id === id) ?? profiles[0]).width;
+  const nb = plan?.pieces.length ? neonBounds(plan.pieces, widthOf) : null;
+  const m = board && nb ? boardMargins(board, nb) : null;
+  const over = m ? Math.min(m.left, m.right, m.top, m.bottom) < -0.5 : false;
+  const setBoard = (fn: (b: Board) => void, key?: string) =>
+    update((d) => {
+      if (d.settings.board) fn(d.settings.board);
+    }, key);
+  // a new size keeps the board's centre where it is
+  const resize = (w: number, h: number) =>
+    setBoard((b) => {
+      b.x = Math.round(b.x + (b.w - w) / 2);
+      b.y = Math.round(b.y + (b.h - h) / 2);
+      b.w = w;
+      b.h = h;
+    }, 'board-size');
+  const toggle = (on: boolean) =>
+    update((d) => {
+      if (!on) d.settings.board = null;
+      else if (nb) {
+        // 6 cm all round, rounded up to whole 5 cm
+        const up = (v: number) => Math.ceil((v + 120) / 50) * 50;
+        d.settings.board = centredBoard(up(nb.maxX - nb.minX), up(nb.maxY - nb.minY), nb, BOARD_COLORS[0].color);
+      } else d.settings.board = { x: 0, y: 0, w: 1000, h: 700, color: BOARD_COLORS[0].color };
+    });
+  return (
+    <Section title="MDF pano">
+      <label className="field check">
+        <input type="checkbox" checked={!!board} onChange={(e) => toggle(e.target.checked)} />
+        <span>Neon bir panoya monte edilecek</span>
+      </label>
+      {board && (
+        <>
+          <div className="grid2">
+            <Num label="Genişlik" unit="cm" value={board.w / 10} min={5} step={1} onChange={(v) => resize(Math.round(v * 10), board.h)} />
+            <Num label="Yükseklik" unit="cm" value={board.h / 10} min={5} step={1} onChange={(v) => resize(board.w, Math.round(v * 10))} />
+          </div>
+          <Select
+            label="Yüzey"
+            value={board.color}
+            options={BOARD_COLORS.map((c) => ({ value: c.color, label: c.name }))}
+            onChange={(v) => setBoard((b) => void (b.color = v))}
+          />
+          {m && (
+            <p className={`hint ${over ? 'err' : ''}`}>
+              {over ? 'Neon panodan taşıyor. ' : ''}Kenar payı: sol {cmTxt(m.left)} · sağ {cmTxt(m.right)} · üst {cmTxt(m.top)} · alt{' '}
+              {cmTxt(m.bottom)} cm
+            </p>
+          )}
+          <div className="btnrow small">
+            <button disabled={!nb} onClick={() => nb && setBoard((b) => void Object.assign(b, centredBoard(b.w, b.h, nb, b.color)))}>
+              Ortala
+            </button>
+            <button onClick={() => resize(board.h, board.w)}>Yatay ↔ dikey</button>
+          </div>
+          <p className="hint">Neonu sürükleyince pano yerinde kalır; 1:1 şablon panonun tamamını kapsar.</p>
+        </>
       )}
     </Section>
   );

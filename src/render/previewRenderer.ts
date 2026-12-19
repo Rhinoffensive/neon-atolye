@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { LightEngine } from './lightEngine';
+import type { Board } from '../core/model/types';
 
 export type Wall = 'plaster' | 'dark' | 'brick' | 'grass' | 'white' | 'photo';
 
@@ -15,6 +16,8 @@ export interface PreviewParams {
   tone: 'camera' | 'eye';
   wall: Wall;
   standoff: number;
+  /** backing board between wall and neon */
+  board?: Board | null;
 }
 
 const FS_VERT = /* glsl */ `
@@ -42,6 +45,9 @@ uniform float uSpill;
 uniform float uShadow;
 uniform float uShadowOffset;
 uniform int uWallMode;
+uniform vec4 uBoard;      // x0, y0, w, h in mm
+uniform vec3 uBoardColor; // linear albedo
+uniform float uBoardOn;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -78,6 +84,12 @@ vec3 albedo(vec2 p) {
   return vec3(0.33, 0.32, 0.30) * (0.9 + 0.1 * fbm(p * 0.06)) * (0.97 + 0.03 * noise(p * 0.9));
 }
 
+// signed distance to the board rectangle (negative inside), mm
+float boardDist(vec2 p) {
+  vec2 d = abs(p - (uBoard.xy + 0.5 * uBoard.zw)) - 0.5 * uBoard.zw;
+  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+}
+
 void main() {
   vec2 p = worldPos();
   vec2 g = gridUv(p);
@@ -85,7 +97,19 @@ void main() {
   vec2 gs = gridUv(p - vec2(0.0, uShadowOffset));
   float shadow = inGrid(gs) ? clamp(texture2D(tWall, gs).a * 1.6, 0.0, 1.0) : 0.0;
   vec3 a = albedo(p);
-  vec3 col = a * uAmbient * (1.0 - uShadow * shadow) + a * wall.rgb * uSpill;
+  float shade = 1.0;
+  if (uBoardOn > 0.5) {
+    float sd = boardDist(p);
+    if (sd <= 0.0) {
+      // painted or raw MDF: an even surface with a faint grain, the cut edge a little darker
+      a = uBoardColor * (0.93 + 0.14 * fbm(p * 0.5));
+      shade = 0.8 + 0.2 * smoothstep(0.0, 2.5, -sd);
+    } else {
+      // the board stands off the wall: soft shadow, mostly below it
+      shade = 1.0 - 0.35 * (1.0 - smoothstep(0.0, 16.0, boardDist(p - vec2(3.0, 8.0))));
+    }
+  }
+  vec3 col = (a * uAmbient * (1.0 - uShadow * shadow) + a * wall.rgb * uSpill) * shade;
   gl_FragColor = vec4(col, 1.0);
 }
 `;
@@ -162,6 +186,9 @@ export class PreviewRenderer {
         uShadow: { value: 0.5 },
         uShadowOffset: { value: 10 },
         uWallMode: { value: 0 },
+        uBoard: { value: new THREE.Vector4() },
+        uBoardColor: { value: new THREE.Color() },
+        uBoardOn: { value: 0 },
       },
       depthTest: false,
       depthWrite: false,
@@ -243,6 +270,12 @@ export class PreviewRenderer {
     b.uShadow.value = 0.55 * day;
     b.uShadowOffset.value = p.standoff * 0.5;
     b.uWallMode.value = ['plaster', 'dark', 'brick', 'grass', 'white', 'photo'].indexOf(p.wall);
+    const bd = p.board;
+    b.uBoardOn.value = bd ? 1 : 0;
+    if (bd) {
+      (b.uBoard.value as THREE.Vector4).set(bd.x, bd.y, bd.w, bd.h);
+      (b.uBoardColor.value as THREE.Color).set(bd.color); // sRGB hex -> linear
+    }
     this.fs(this.bgMat, this.hdr);
 
     // crisp strips on top (radiance incl. jacket in daylight)
@@ -265,7 +298,15 @@ export class PreviewRenderer {
 
     // simulated auto exposure: the camera meters the wall, so dark scenes get exposed up and
     // the neon burns harder
-    const meanAlbedo = { plaster: 0.32, dark: 0.05, brick: 0.25, grass: 0.1, white: 0.76, photo: 0.3 }[p.wall];
+    let meanAlbedo = { plaster: 0.32, dark: 0.05, brick: 0.25, grass: 0.1, white: 0.76, photo: 0.3 }[p.wall];
+    if (bd) {
+      // the board takes up part of the frame the camera meters
+      const ox = Math.max(0, Math.min(bd.x + bd.w, view.x0 + view.w) - Math.max(bd.x, view.x0));
+      const oy = Math.max(0, Math.min(bd.y + bd.h, view.y0 + view.h) - Math.max(bd.y, view.y0));
+      const cover = (ox * oy) / (view.w * view.h);
+      const c = b.uBoardColor.value as THREE.Color;
+      meanAlbedo += (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b - meanAlbedo) * cover;
+    }
     const auto = 0.18 / (meanAlbedo * p.ambient + 0.012);
     this.toneMat.uniforms.tHdr.value = this.hdr.texture;
     this.toneMat.uniforms.uExposure.value = Math.min(4, Math.max(0.25, auto)) * Math.pow(2, p.ev);

@@ -10,6 +10,7 @@
   --grid: #161a23;
   --grid-major: #1f2430;
   --centre: #6b7385;
+  --board: #a08a70;
   --wire: #f5c542;
   --hole: #c9d1e0;
   --mark: rgba(255, 255, 255, 0.55);
@@ -275,6 +276,9 @@ input[type='color'] {
   color: var(--muted);
   font-size: 12px;
   margin: 0;
+}
+.hint.err {
+  color: var(--err);
 }
 .muted {
   color: var(--muted);
@@ -553,6 +557,11 @@ svg.strip {
 }
 .mark-label {
   fill: var(--muted);
+  pointer-events: none;
+}
+.board-label {
+  fill: var(--board);
+  font-size: 11px;
   pointer-events: none;
 }
 

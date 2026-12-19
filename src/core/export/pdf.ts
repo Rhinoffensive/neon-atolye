@@ -3,6 +3,7 @@ import type { Doc, Piece, PlanResult, StripProfile } from '../model/types';
 import type { Vec } from '../geom/vec';
 import { cumLengths, pointAt, tangentAt, rdp, slice } from '../geom/polyline';
 import { stepText, unitsLabel, cutInstruction } from '../plan/bends';
+import { BOARD_COLORS, boardMargins, neonBounds, withBoard } from '../board';
 
 export interface PdfFontData {
   regular: string;
@@ -58,6 +59,18 @@ function drawPlan(
 ) {
   const profiles = new Map(doc.profiles.map((p) => [p.id, p]));
   pdf.setLineJoin('round');
+  // backing board edge
+  const bd = doc.settings.board;
+  if (bd) {
+    const a = tf({ x: bd.x, y: bd.y });
+    const c = tf({ x: bd.x + bd.w, y: bd.y + bd.h });
+    pdf.setDrawColor(130, 100, 65);
+    pdf.setLineWidth(scale > 0.99 ? 0.6 : 0.3);
+    pdf.rect(a.x, a.y, c.x - a.x, c.y - a.y, 'S');
+    pdf.setFontSize(7);
+    pdf.setTextColor(130, 100, 65);
+    pdf.text(`MDF ${fmtCm(bd.w)} × ${fmtCm(bd.h)}`, a.x + 2, a.y + 4);
+  }
   // strip footprints
   pdf.setLineCap('butt');
   for (const pc of plan.pieces) {
@@ -247,20 +260,28 @@ export function buildTemplatePdf(doc: Doc, plan: PlanResult, fonts: PdfFontData 
   pdf.setFont(FONT, 'normal');
   const profiles = new Map(doc.profiles.map((p) => [p.id, p]));
   const b = plan.bounds;
+  const bd = doc.settings.board;
   const pad = 15;
-  const W = b.maxX - b.minX + 2 * pad;
-  const H = Math.max(b.maxY, plan.entry.y + 5) - b.minY + 2 * pad;
+  // what the pages cover: the neon, the power entry and the whole board
+  const area = withBoard({ ...b, maxY: Math.max(b.maxY, plan.entry.y + 5) }, bd);
+  const W = area.maxX - area.minX + 2 * pad;
+  const H = area.maxY - area.minY + 2 * pad;
   const date = new Date().toLocaleDateString('tr-TR');
 
   // ---------------------------------------------------------------- page 1: summary
-  header(pdf, doc.name, `Neon Atölye yapım föyü · ${date} · ${fmtCm(b.maxX - b.minX)} × ${fmtCm(b.maxY - b.minY)}`);
+  header(
+    pdf,
+    doc.name,
+    `Neon Atölye yapım föyü · ${date} · ${fmtCm(b.maxX - b.minX)} × ${fmtCm(b.maxY - b.minY)}` +
+      (bd ? ` · MDF ${fmtCm(bd.w)} × ${fmtCm(bd.h)}` : ''),
+  );
   // thumbnail
   const boxW = A4.w - 2 * MARGIN - 4;
   const boxH = 95;
   const k = Math.min(boxW / W, boxH / H);
   const ox = MARGIN + 2 + (boxW - W * k) / 2;
   const oy = 27 + (boxH - H * k) / 2;
-  drawPlan(pdf, doc, plan, (p) => ({ x: ox + (p.x - b.minX + pad) * k, y: oy + (p.y - b.minY + pad) * k }), k, {
+  drawPlan(pdf, doc, plan, (p) => ({ x: ox + (p.x - area.minX + pad) * k, y: oy + (p.y - area.minY + pad) * k }), k, {
     marks: false,
     markNumbers: false,
     wires: true,
@@ -293,9 +314,22 @@ export function buildTemplatePdf(doc: Doc, plan: PlanResult, fonts: PdfFontData 
     MARGIN + 7,
     y,
   );
+  if (bd) {
+    const m = boardMargins(bd, neonBounds(plan.pieces, (id) => profiles.get(id)?.width ?? 6));
+    const surface = BOARD_COLORS.find((c) => c.color === bd.color)?.name;
+    y += 4.6;
+    pdf.text(
+      `MDF pano ${fmtCm(bd.w)} × ${fmtCm(bd.h)}${surface ? ` (${surface.toLowerCase()})` : ''} · kenar payı: sol ${fmtCm(m.left)}, sağ ${fmtCm(m.right)}, üst ${fmtCm(m.top)}, alt ${fmtCm(m.bottom)}`,
+      MARGIN + 7,
+      y,
+    );
+  }
   y += 8;
   // issues
-  const serious = plan.issues.filter((i) => i.severity !== 'info');
+  // errors first, so they are never cut off by the "… more" line
+  const serious = plan.issues
+    .filter((i) => i.severity !== 'info')
+    .sort((a, b) => Number(b.severity === 'error') - Number(a.severity === 'error'));
   pdf.setFont(FONT, 'bold');
   pdf.setFontSize(10);
   pdf.text(serious.length ? `Uyarılar (${serious.length})` : 'Uyarı yok ✓', MARGIN + 2, y);
@@ -404,6 +438,7 @@ export function buildTemplatePdf(doc: Doc, plan: PlanResult, fonts: PdfFontData 
     `2. Sayfaları kenarlardaki + işaretleri üst üste gelecek şekilde ${OVERLAP} mm bindirerek bantla.`,
     '3. Şablonu şeffaf pleksinin altına koy; şeridi orta çizgiye, şeritteki kesim işaretlerini çentiklere hizala.',
     '4. Numaralı daireler besleme ucunu (kablo tarafı) gösterir; artı işaretli daireler kablo delikleridir.',
+    ...(bd ? ['5. Kahverengi dış çerçeve MDF panonun kenarıdır: şablonu panoya hizala, kablo deliklerini işaretleyip del.'] : []),
   ];
   lines.forEach((l, i) => pdf.text(l, MARGIN + 2, 32 + i * 6));
   const cy = 64;
@@ -419,7 +454,7 @@ export function buildTemplatePdf(doc: Doc, plan: PlanResult, fonts: PdfFontData 
   const mapK = Math.min((pg.w - 2 * MARGIN - 4) / covW, (pg.h - 84) / covH);
   const mx = MARGIN + 2;
   const my = 76;
-  drawPlan(pdf, doc, plan, (p) => ({ x: mx + (p.x - b.minX + pad) * mapK, y: my + (p.y - b.minY + pad) * mapK }), mapK, {
+  drawPlan(pdf, doc, plan, (p) => ({ x: mx + (p.x - area.minX + pad) * mapK, y: my + (p.y - area.minY + pad) * mapK }), mapK, {
     marks: false,
     markNumbers: false,
     wires: false,
@@ -439,8 +474,8 @@ export function buildTemplatePdf(doc: Doc, plan: PlanResult, fonts: PdfFontData 
   for (let j = 0; j < ny; j++) {
     for (let i = 0; i < nx; i++) {
       pdf.addPage('a4', useLand ? 'landscape' : 'portrait');
-      const wx0 = b.minX - pad + i * (uw - OVERLAP);
-      const wy0 = b.minY - pad + j * (uh - OVERLAP);
+      const wx0 = area.minX - pad + i * (uw - OVERLAP);
+      const wy0 = area.minY - pad + j * (uh - OVERLAP);
       const tf: Tf = (p) => ({ x: MARGIN + (p.x - wx0), y: MARGIN + (p.y - wy0) });
       pdf.saveGraphicsState();
       pdf.rect(MARGIN, MARGIN, uw, uh, null);

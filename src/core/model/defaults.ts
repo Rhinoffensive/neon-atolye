@@ -1,5 +1,8 @@
 import type { Doc, PathItem, PlanSettings, StripProfile, TextItem } from './types';
 import { boardEqualizer } from '../templates';
+import { BOARD_COLORS, centredBoard } from '../board';
+import { flattenPath } from '../geom/svgpath';
+import { boundsOf } from '../geom/vec';
 
 let counter = 0;
 export function uid(prefix = 'id'): string {
@@ -79,6 +82,7 @@ export function defaultSettings(): PlanSettings {
     joinTolerance: 1.5,
     entry: null,
     standoff: 20,
+    board: null,
   };
 }
 
@@ -106,7 +110,8 @@ const STOCK_ON_HAND: Record<string, number> = { Mavi: 3000, Yeşil: 2000, Sarı:
 export function newDoc(): Doc {
   const groupId = uid('grp');
   const profiles: StripProfile[] = [];
-  const items: PathItem[] = boardEqualizer().map((part) => {
+  const parts = boardEqualizer();
+  const items: PathItem[] = parts.map((part) => {
     const preset = PRESET_COLORS.find((c) => c.color === part.color);
     const prof = defaultProfile({
       name: `${part.name} 6 mm`,
@@ -127,5 +132,8 @@ export function newDoc(): Doc {
       groupId,
     };
   });
-  return { version: 1, name: 'Ekolayzır 100×70', profiles, items, settings: defaultSettings() };
+  // a 100 × 70 cm board painted black, centred on the neon
+  const centre = boundsOf(parts.flatMap((p) => flattenPath(p.d, 2).map((s) => s.pts)));
+  const settings = { ...defaultSettings(), board: centredBoard(1000, 700, centre, BOARD_COLORS[0].color) };
+  return { version: 1, name: 'Ekolayzır 100×70', profiles, items, settings };
 }

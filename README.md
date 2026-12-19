@@ -5,6 +5,7 @@
 LED neon flex tabelaları tasarlamak, **yapım planını** çıkarmak ve sonucu önizlemek için web aracı. Önizleme masaüstünde yapılır, AR ile duvarda görmek Android telefonda çalışır.
 
 - **Açılış projesi:** Uygulama 100 × 70 cm MDF için ekolayzırla açılır (yaklaşık 88 × 58 cm neon): en altta mavi çubuklar, üstlerinde yeşil, sarı, amber ve kırmızı bloklar. Şerit profilleri eldeki stokla gelir (mavi 3 m, yeşil 2 m, sarı 2 m, amber 4 m, kırmızı 3 m). Daha önce kayıtlı projesi olan tarayıcıda görmek için ＋ (Yeni proje).
+- **MDF pano:** Neonun monte edileceği pano (ölçü, yüzey: siyah boya / ham MDF / beyaz boya) Tasarım, Plan ve Önizleme'de çizilir; kenar payları gösterilir, neon panodan taşarsa hata verir. 1:1 şablon panonun tamamını kapsar ve kenarını kahverengi çerçeveyle basar: şablonu panoya hizalayıp kablo deliklerini işaretleyebilirsin.
 - **Tasarım:** Türkçe karakterleri tam olan tek-çizgi fontlarla yazı yazılır (EMS Allure / Readability / Tech / Felix / Nixish, Hershey Script / Sans). Ayrıca serbest çizim ve SVG içe aktarma var.
 - **Şablonlar:** 17 hazır neon çizim (gülen yüz, göz kırpan, havalı, kalp, yıldız, şimşek, bira, kuru kafa, kahve, kokteyl, dondurma, basketbol, ay yıldız, nota, ekolayzır, alev, taç). Hepsi 6 mm şerit için çizildi ve varsayılan boyutta planlayıcıdan hatasız geçer. Çok renkli şablonlar renk başına bir şerit profili açar; parçalar grup olarak birlikte taşınır ve boyutlanır.
 - **Plan:** Şeridin fiziğine göre hesaplanır:

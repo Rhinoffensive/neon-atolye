@@ -1,6 +1,7 @@
 import type { Doc, PlanResult } from '../model/types';
 import type { Vec } from '../geom/vec';
 import { cumLengths, pointAt, tangentAt, slice, rdp } from '../geom/polyline';
+import { withBoard } from '../board';
 
 const f = (n: number) => +n.toFixed(2);
 
@@ -13,7 +14,8 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 /** Layered, 1:1 (mm) SVG of the plan for laser software / Inkscape / printing. */
 export function planToSvg(doc: Doc, plan: PlanResult, margin = 20): string {
-  const b = plan.bounds;
+  const bd = doc.settings.board;
+  const b = withBoard(plan.bounds, bd);
   const minX = Math.min(b.minX, plan.entry.x) - margin;
   const minY = b.minY - margin;
   const maxX = Math.max(b.maxX, plan.entry.x) + margin;
@@ -69,6 +71,7 @@ export function planToSvg(doc: Doc, plan: PlanResult, margin = 20): string {
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
   width="${f(W)}mm" height="${f(H)}mm" viewBox="${f(minX)} ${f(minY)} ${f(W)} ${f(H)}">
 <title>${esc(doc.name)} — Neon Atölye planı</title>
+${bd ? layer('pano', 'MDF pano (kenar)', `<rect x="${f(bd.x)}" y="${f(bd.y)}" width="${f(bd.w)}" height="${f(bd.h)}"/>`, 'fill="none" stroke="#7a5c3a" stroke-width="0.5"') : ''}
 ${layer('serit', 'Şerit izi', strips, 'stroke-linejoin="round"')}
 ${layer('isik', 'Yanan kısım', lit, 'stroke-linejoin="round"')}
 ${layer('orta', 'Orta çizgi (kazıma)', centre, 'fill="none" stroke="#000" stroke-width="0.2"')}
