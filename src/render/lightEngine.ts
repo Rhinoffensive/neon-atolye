@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { PlanResult, StripProfile } from '../core/model/types';
+import type { Channel, PlanResult, StripProfile } from '../core/model/types';
 import { cumLengths, tangentAt } from '../core/geom/polyline';
 import { emissionColor, hexToLinear, fitPoissonWeights } from './kernels';
 import { ledPitchOf } from '../core/model/defaults';
@@ -21,7 +21,12 @@ export interface LightParams {
   time: number;
   /** 0..1 how much pieces flicker (ignition) */
   flicker: number;
+  /** RGB controller output duty (R, G, B); strips on no output stay fully on. Default: all on. */
+  gains?: [number, number, number];
 }
+
+/** Controller output a piece is wired to, as the aCh attribute: R 0, G 1, B 2, none 3. */
+const CH_INDEX: Record<Channel, number> = { R: 0, G: 1, B: 2 };
 
 const FS_VERT = /* glsl */ `
 varying vec2 vUv;
@@ -35,14 +40,16 @@ attribute vec3 aColor;
 attribute vec4 aLed;
 attribute vec3 aJacket;
 attribute float aPid;
+attribute float aCh;
 varying float vS;
 varying float vU;
 varying vec3 vColor;
 varying vec4 vLed;
 varying vec3 vJacket;
 varying float vPid;
+varying float vCh;
 void main() {
-  vS = aS; vU = aU; vColor = aColor; vLed = aLed; vJacket = aJacket; vPid = aPid;
+  vS = aS; vU = aU; vColor = aColor; vLed = aLed; vJacket = aJacket; vPid = aPid; vCh = aCh;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
 `;
@@ -55,12 +62,14 @@ uniform float uTime;
 uniform float uFlicker;
 uniform float uAmbient;
 uniform float uMode;
+uniform vec4 uGain; // controller outputs R, G, B and 1 for strips on no output
 varying float vS;
 varying float vU;
 varying vec3 vColor;
 varying vec4 vLed;
 varying vec3 vJacket;
 varying float vPid;
+varying float vCh;
 
 float hash(float n) { return fract(sin(n * 127.1 + 311.7) * 43758.5453); }
 
@@ -84,7 +93,8 @@ void main() {
   float on = uOn * mix(1.0, fl, uFlicker);
   float along = ledField(vS);
   float across = exp(-0.7 * pow(abs(vU), 4.0));
-  vec3 E = vColor * uIntensity * on * along * across;
+  float gain = vCh < 0.5 ? uGain.x : vCh < 1.5 ? uGain.y : vCh < 2.5 ? uGain.z : uGain.w;
+  vec3 E = vColor * uIntensity * on * along * across * gain;
   if (uMode < 0.5) { gl_FragColor = vec4(E, 1.0); return; }
   float dome = 0.72 + 0.28 * sqrt(max(0.0, 1.0 - vU * vU));
   gl_FragColor = vec4(vJacket * uAmbient * dome + E, 1.0);
@@ -153,7 +163,12 @@ function makeRT(w: number, h: number): THREE.WebGLRenderTarget {
 }
 
 /** Triangle-strip style mesh of all pieces in three.js coordinates (x, -y). */
-export function buildStripGeometry(plan: PlanResult, profiles: Map<string, StripProfile>): THREE.BufferGeometry | null {
+export function buildStripGeometry(
+  plan: PlanResult,
+  profiles: Map<string, StripProfile>,
+  channelOf?: (itemId: string) => Channel | undefined,
+): THREE.BufferGeometry | null {
+  const aCh: number[] = [];
   const pos: number[] = [];
   const aS: number[] = [];
   const aU: number[] = [];
@@ -174,6 +189,8 @@ export function buildStripGeometry(plan: PlanResult, profiles: Map<string, Strip
     const pitch = ledPitchOf(p);
     const nLed = pc.units * Math.max(1, p.ledsPerUnit);
     const led = [pc.capStart + pitch / 2, pitch, nLed, Math.max(0.5, p.diffusion * pitch)];
+    const chan = channelOf?.(pc.itemId);
+    const ch = chan ? CH_INDEX[chan] : 3;
     for (let i = 0; i < pc.pts.length; i++) {
       const c = pc.pts[i];
       const t = tangentAt(pc.pts, cum, cum[i], 0.6);
@@ -187,6 +204,7 @@ export function buildStripGeometry(plan: PlanResult, profiles: Map<string, Strip
         aLed.push(...led);
         aJacket.push(...jac);
         aPid.push(pid);
+        aCh.push(ch);
       }
       if (i < pc.pts.length - 1) {
         const a = base + 2 * i;
@@ -204,6 +222,7 @@ export function buildStripGeometry(plan: PlanResult, profiles: Map<string, Strip
   g.setAttribute('aLed', new THREE.Float32BufferAttribute(aLed, 4));
   g.setAttribute('aJacket', new THREE.Float32BufferAttribute(aJacket, 3));
   g.setAttribute('aPid', new THREE.Float32BufferAttribute(aPid, 1));
+  g.setAttribute('aCh', new THREE.Float32BufferAttribute(aCh, 1));
   g.setIndex(index);
   return g;
 }
@@ -219,6 +238,7 @@ export function makeStripMaterial(): THREE.ShaderMaterial {
       uFlicker: { value: 0 },
       uAmbient: { value: 0.05 },
       uMode: { value: 0 },
+      uGain: { value: new THREE.Vector4(1, 1, 1, 1) },
     },
     side: THREE.DoubleSide,
     depthTest: false,
@@ -276,9 +296,15 @@ export class LightEngine {
   }
 
   /** Rebuild geometry + grid for a new plan. `spreadMm` = largest light reach to keep inside the grid. */
-  setPlan(plan: PlanResult | null, profiles: Map<string, StripProfile>, standoff: number, maxPx = 1024): void {
+  setPlan(
+    plan: PlanResult | null,
+    profiles: Map<string, StripProfile>,
+    standoff: number,
+    maxPx = 1024,
+    channelOf?: (itemId: string) => Channel | undefined,
+  ): void {
     this.geometry?.dispose();
-    this.geometry = plan ? buildStripGeometry(plan, profiles) : null;
+    this.geometry = plan ? buildStripGeometry(plan, profiles, channelOf) : null;
     if (this.stripMesh) this.stripScene.remove(this.stripMesh);
     this.stripMesh = null;
     if (!this.geometry || !plan) {
@@ -360,6 +386,8 @@ export class LightEngine {
     u.uOn.value = p.on;
     u.uTime.value = p.time;
     u.uFlicker.value = p.flicker;
+    const g3 = p.gains ?? [1, 1, 1];
+    (u.uGain.value as THREE.Vector4).set(g3[0], g3[1], g3[2], 1);
     r.setRenderTarget(this.levels[0]);
     r.clear();
     r.render(this.stripScene, this.gridCam);

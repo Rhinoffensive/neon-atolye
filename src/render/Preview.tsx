@@ -3,6 +3,10 @@ import * as THREE from 'three';
 import { useStore } from '../app/store';
 import { LightEngine } from './lightEngine';
 import { PreviewRenderer, type PreviewParams, type Wall } from './previewRenderer';
+import { Remote } from './Remote';
+import { initialCtrl, outputs, press, type Ctrl, type Key } from '../core/controller';
+import { withBoard } from '../core/board';
+import { boundsOf, boundsValid } from '../core/geom/vec';
 
 const WALLS: { id: Wall; label: string }[] = [
   { id: 'plaster', label: 'Sıva' },
@@ -40,6 +44,16 @@ export default function Preview() {
   const [photoW, setPhotoW] = useState(1200);
   const [collapsed, setCollapsed] = useState(false);
   const photoRef = useRef<ImageBitmap | null>(null);
+  // remote mode: the strips follow a simulated RGB controller
+  const [remote, setRemote] = useState(false);
+  const remoteRef = useRef(false);
+  remoteRef.current = remote;
+  const [ctrl, setCtrl] = useState<Ctrl>(initialCtrl);
+  const ctrlRef = useRef(ctrl);
+  const onKey = (k: Key) => {
+    ctrlRef.current = press(ctrlRef.current, k, performance.now() / 1000);
+    setCtrl(ctrlRef.current);
+  };
 
   useEffect(() => {
     try {
@@ -89,7 +103,8 @@ export default function Preview() {
       w: canvas.clientWidth * cm.mmPerPx,
       h: canvas.clientHeight * cm.mmPerPx,
     };
-    c.engine.render({ on, brightness: params.brightness, time: frame.current.time, flicker: frame.current.flicker });
+    const gains = remoteRef.current ? outputs(ctrlRef.current, performance.now() / 1000) : undefined;
+    c.engine.render({ on, brightness: params.brightness, time: frame.current.time, flicker: frame.current.flicker, gains });
     c.preview.render(view, w, h, { ...params, standoff, board: useStore.getState().doc.settings.board });
   };
 
@@ -97,11 +112,66 @@ export default function Preview() {
   useEffect(() => {
     const c = ctx.current;
     if (!c) return;
-    c.engine.setPlan(plan, new Map(profiles.map((p) => [p.id, p])), standoff);
+    // which controller output each item is wired to (read when the geometry is built)
+    const channelOf = (id: string) => useStore.getState().doc.items.find((i) => i.id === id)?.channel;
+    c.engine.setPlan(plan, new Map(profiles.map((p) => [p.id, p])), standoff, undefined, channelOf);
     c.preview.syncGeometry();
     draw();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan, profiles, standoff]);
+
+  // the remote covers part of the view: fit the sign into the larger free part (left of the
+  // remote on wide screens, above it on phones); closing it fits the whole view again
+  const remoteShown = useRef(false);
+  useEffect(() => {
+    if (!remote) {
+      if (remoteShown.current) window.dispatchEvent(new Event('neon:fit'));
+      remoteShown.current = false;
+      return;
+    }
+    remoteShown.current = true;
+    const raf = requestAnimationFrame(() => {
+      const s = useStore.getState();
+      const cv = canvasRef.current?.getBoundingClientRect();
+      const rm = document.querySelector('.remote')?.getBoundingClientRect();
+      const b = withBoard(boundsOf(s.strokes.map((st) => st.pts), 30), s.doc.settings.board);
+      if (!cv || !rm || !boundsValid(b)) return;
+      const areas = [
+        { w: rm.left - cv.left, h: cv.height, dx: (rm.left - cv.left - cv.width) / 2, dy: 0 },
+        { w: cv.width, h: rm.top - cv.top, dx: 0, dy: (rm.top - cv.top - cv.height) / 2 },
+      ].filter((a) => a.w > 80 && a.h > 80);
+      if (!areas.length) return;
+      const fit = (a: (typeof areas)[number]) => Math.max((b.maxX - b.minX) / (a.w * 0.92), (b.maxY - b.minY) / (a.h * 0.88));
+      const a = areas.reduce((x, y) => (fit(y) < fit(x) ? y : x));
+      const mm = fit(a);
+      s.set({ cam: { cx: (b.minX + b.maxX) / 2 - a.dx * mm, cy: (b.minY + b.maxY) / 2 - a.dy * mm, mmPerPx: mm } });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [remote]);
+
+  // in remote mode redraw whenever the controller outputs change (every frame while a pattern runs)
+  const drawRef = useRef(draw);
+  drawRef.current = draw;
+  useEffect(() => {
+    if (!remote) {
+      drawRef.current();
+      return;
+    }
+    let raf = 0;
+    let last = '';
+    const tick = () => {
+      const key = outputs(ctrlRef.current, performance.now() / 1000)
+        .map((v) => v.toFixed(3))
+        .join();
+      if (key !== last) {
+        last = key;
+        drawRef.current();
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [remote]);
 
   useEffect(() => {
     draw();
@@ -181,6 +251,13 @@ export default function Preview() {
           </button>
           <button onClick={ignite}>⚡ Yak</button>
           <button onClick={savePng}>⬇ PNG</button>
+          <button
+            className={remote ? 'on' : ''}
+            onClick={() => setRemote(!remote)}
+            title="RGB kontrolcü (CT-9150) ve kumandasıyla dene"
+          >
+            🎛 Kumanda
+          </button>
         </div>
         <label>
           <span>Gece ↔ Gündüz</span>
@@ -241,6 +318,7 @@ export default function Preview() {
         )}
         <p className="muted small">Duvar mesafesi (hale yayılması) Plan ayarlarında: {standoff} mm.</p>
       </div>
+      {remote && <Remote ctrl={ctrl} onKey={onKey} />}
     </>
   );
 }

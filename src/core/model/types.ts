@@ -51,7 +51,12 @@ interface ItemBase {
   rotation: number;
   /** items inserted together (a template) move and scale together */
   groupId?: string;
+  /** RGB controller output the item's strips are wired to; none = straight to the power supply */
+  channel?: Channel;
 }
+
+/** Output of a 3-channel (RGB) LED controller. */
+export type Channel = 'R' | 'G' | 'B';
 
 export interface TextItem extends ItemBase {
   kind: 'text';

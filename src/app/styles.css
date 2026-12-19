@@ -672,6 +672,181 @@ svg.strip {
   margin: 0;
 }
 
+/* simulated RGB controller remote (preview) */
+.remote {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: 236px;
+  max-height: calc(100% - 20px);
+  overflow-y: auto;
+  background: #17191e;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: 10px 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+}
+.remote.collapsed {
+  width: auto;
+  border-radius: 12px;
+  padding: 6px 10px;
+}
+.remote header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+.remote-display {
+  background: #0a0c0f;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+}
+.remote-mode {
+  font-weight: 700;
+  color: var(--text);
+}
+.remote-display small {
+  color: var(--muted);
+}
+.remote-bar {
+  display: grid;
+  grid-template-columns: 12px 1fr;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+.remote-bar > div {
+  height: 6px;
+  background: #1c2029;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.remote-bar .fill {
+  height: 100%;
+  width: 0;
+}
+.remote-bar .fill.R {
+  background: #ff3b45;
+}
+.remote-bar .fill.G {
+  background: #3bdc6a;
+}
+.remote-bar .fill.B {
+  background: #3b7bff;
+}
+.remote-keys {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+}
+.remote .rk,
+.remote .rk:hover:not(:disabled) {
+  aspect-ratio: 1;
+  min-height: 40px;
+  border-radius: 50%;
+  border: none;
+  background: #eceef2;
+  color: #23252b;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 0;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.22);
+}
+.remote .rk.col {
+  color: #fff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
+}
+.remote .rk.power {
+  color: #e0254a;
+  font-size: 18px;
+  box-shadow: inset 0 0 0 3px #e0254a;
+}
+.remote .rk.power.lit {
+  box-shadow: inset 0 0 0 3px #e0254a, 0 0 12px #ff3d6a;
+}
+.remote .rk.arrow {
+  font-size: 14px;
+}
+.remote .rk.arrow.r {
+  color: #e5343d;
+}
+.remote .rk.arrow.g {
+  color: #2fb24f;
+}
+.remote .rk.arrow.b {
+  color: #3a5fe0;
+}
+.remote .rk.num {
+  font-size: 15px;
+}
+.remote .rk:active {
+  transform: scale(0.93);
+}
+.remote-wiring {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+}
+.remote-wiring summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.remote-wiring summary span {
+  font-weight: 400;
+  color: var(--muted);
+}
+.remote-wiring summary span.err {
+  color: var(--err);
+}
+.remote-wiring[open] {
+  display: flex;
+}
+.remote-wiring label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+.remote-wiring label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.remote-wiring select,
+.remote-wiring button {
+  font-size: 12px;
+}
+@media (max-width: 900px) {
+  /* phones: centred at the bottom, the sign is fitted above it */
+  .remote {
+    right: 50%;
+    transform: translateX(50%);
+    width: 196px;
+    max-height: 62%;
+    padding: 8px 10px 10px;
+    gap: 7px;
+  }
+  .remote-keys {
+    gap: 6px;
+  }
+  .remote .rk,
+  .remote .rk:hover:not(:disabled) {
+    min-height: 34px;
+  }
+}
+
 .ar-btn {
   border-color: #3a2a4a;
 }

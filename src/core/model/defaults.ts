@@ -1,6 +1,7 @@
 import type { Doc, PathItem, PlanSettings, StripProfile, TextItem } from './types';
 import { boardEqualizer } from '../templates';
 import { BOARD_COLORS, centredBoard } from '../board';
+import { channelForColor } from '../controller';
 import { flattenPath } from '../geom/svgpath';
 import { boundsOf } from '../geom/vec';
 
@@ -130,6 +131,8 @@ export function newDoc(): Doc {
       rotation: 0,
       d: part.d,
       groupId,
+      // RGB controller wiring by level: blue bars on B, green and yellow on G, amber and red on R
+      channel: channelForColor(part.color),
     };
   });
   // a 100 × 70 cm board painted black, centred on the neon
