@@ -175,6 +175,8 @@ const C = {
   pink: '#ff3fb4',
   ice: '#3aa0ff',
   blue: '#2f6bff',
+  lemon: '#ffd21f',
+  amber: '#ff9a1a',
   green: '#2dff6a',
   white: '#e8f4ff',
   warm: '#ffd9a0',
@@ -182,28 +184,21 @@ const C = {
   purple: '#a64dff',
 };
 
+/** An equalizer column: loop width, then its loops from the bottom up as [cut units, colour]. */
+type EqColumn = [number, [number, string][]];
+
 /**
- * Audio equalizer: bars with peak blocks stacked on top, a rainbow across the columns that turns
- * warmer towards the peaks. Every bar and block is its own closed loop (R15 corners, 18 mm dark
- * between neighbours). Loop heights are chosen so that at this size each strip lights a whole
- * number of 25 mm cut units: 14 mm of a loop goes to its seam (8 + 4 mm end caps, 2 mm gap), so
- * no extra dark tail is left next to the seam.
+ * Audio equalizer: columns of a bar with peak blocks stacked on top, bottoms aligned. Every bar
+ * and block is its own closed loop with R15 corners. Loop heights are chosen so that each strip
+ * lights exactly the given number of 25 mm cut units: 14 mm of a loop goes to its seam (8 + 4 mm
+ * end caps, 2 mm gap), so no extra dark tail is left next to the seam. gapX / gapY: centreline
+ * distance between columns / stacked loops. One part per colour, in the order of `names`.
  */
-function equalizer(): TemplatePart[] {
+function equalizer(columns: EqColumn[], gapX: number, gapY: number, names: [string, string][]): TemplatePart[] {
   const r = 15;
-  const gap = 24; // centreline to centreline
-  const base = 446; // bottom of the bars
   const height = (w: number, units: number) => (25 * units + 14.3 + (8 - 2 * Math.PI) * r) / 2 - w;
-  // width, then the loops from the bottom up as [cut units, colour]
-  const columns: [number, [number, string][]][] = [
-    [66, [[12, C.red], [7, C.red]]],
-    [66, [[16, C.yellow], [7, C.yellow], [7, C.orange], [7, C.red]]],
-    [32, [[9, C.green], [5, C.green]]],
-    [66, [[18, C.green], [7, C.green], [7, C.yellow], [7, C.orange], [7, C.red]]],
-    [32, [[10, C.blue]]],
-    [66, [[19, C.blue], [7, C.ice], [7, C.ice]]],
-    [66, [[15, C.purple], [7, C.blue]]],
-  ];
+  const tallest = Math.max(...columns.map(([w, loops]) => loops.reduce((a, [n]) => a + height(w, n) + gapY, -gapY)));
+  const base = tallest + 3; // bottom of the bars
   const paths = new Map<string, string>();
   let x = 3;
   for (const [w, loops] of columns) {
@@ -211,20 +206,66 @@ function equalizer(): TemplatePart[] {
     for (const [units, color] of loops) {
       const y0 = y1 - height(w, units);
       paths.set(color, (paths.get(color) ?? '') + box(x, y0, x + w, y1, r));
-      y1 = y0 - gap;
+      y1 = y0 - gapY;
     }
-    x += w + gap;
+    x += w + gapX;
   }
-  const names: [string, string][] = [
-    [C.red, 'Kırmızı'],
-    [C.orange, 'Turuncu'],
-    [C.yellow, 'Sarı'],
-    [C.green, 'Yeşil'],
-    [C.ice, 'Buz mavisi'],
+  return names.filter(([color]) => paths.has(color)).map(([color, name]) => ({ name, color, d: paths.get(color)! }));
+}
+
+/** The gallery version (~55 × 45 cm): a rainbow across the columns, warmer towards the peaks. */
+function rainbowEqualizer(): TemplatePart[] {
+  return equalizer(
+    [
+      [66, [[12, C.red], [7, C.red]]],
+      [66, [[16, C.yellow], [7, C.yellow], [7, C.orange], [7, C.red]]],
+      [32, [[9, C.green], [5, C.green]]],
+      [66, [[18, C.green], [7, C.green], [7, C.yellow], [7, C.orange], [7, C.red]]],
+      [32, [[10, C.blue]]],
+      [66, [[19, C.blue], [7, C.ice], [7, C.ice]]],
+      [66, [[15, C.purple], [7, C.blue]]],
+    ],
+    24,
+    24,
+    [
+      [C.red, 'Kırmızı'],
+      [C.orange, 'Turuncu'],
+      [C.yellow, 'Altın sarısı'],
+      [C.green, 'Yeşil'],
+      [C.ice, 'Buz mavisi'],
+      [C.blue, 'Mavi'],
+      [C.purple, 'Mor'],
+    ],
+  );
+}
+
+/**
+ * The same equalizer for a 100 × 70 cm MDF board (about 88 × 58 cm of neon), coloured by height
+ * like a level meter: blue bars, then green, yellow, amber and red peak blocks.
+ */
+export function boardEqualizer(): TemplatePart[] {
+  const levels: [string, string][] = [
     [C.blue, 'Mavi'],
-    [C.purple, 'Mor'],
+    [C.green, 'Yeşil'],
+    [C.lemon, 'Sarı'],
+    [C.amber, 'Amber'],
+    [C.red, 'Kırmızı'],
   ];
-  return names.map(([color, name]) => ({ name, color, d: paths.get(color)! }));
+  const col = (w: number, units: number[]): EqColumn => [w, units.map((n, i) => [n, levels[i][0]])];
+  return equalizer(
+    [
+      col(110, [16, 12]),
+      col(110, [21, 12, 12, 12]),
+      col(40, [11, 7]),
+      col(110, [23, 12, 12, 12, 12]),
+      col(40, [13]),
+      col(110, [25, 12, 12]),
+      col(110, [21, 12]),
+    ],
+    40,
+    34,
+    levels,
+  );
 }
 
 const face = circle(150, 150, 140, 90);
@@ -510,7 +551,7 @@ export const TEMPLATES: NeonTemplate[] = [
     id: 'equalizer',
     name: 'Ekolayzır',
     emoji: '🎚️',
-    parts: equalizer(),
+    parts: rainbowEqualizer(),
   },
   {
     id: 'flame',

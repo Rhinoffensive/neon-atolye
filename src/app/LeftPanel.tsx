@@ -272,7 +272,7 @@ function ProfilesSection() {
               set((x) => {
                 x.color = c.color;
                 x.jacketColor = c.jacket;
-                if (/^(Mavi|Yeni|Kırmızı|Altın|Pembe|Mor|Yeşil|Sıcak|Soğuk|Buz)/.test(x.name))
+                if (/^(Mavi|Yeni|Kırmızı|Altın|Sarı|Amber|Turuncu|Pembe|Mor|Yeşil|Sıcak|Soğuk|Buz)/.test(x.name))
                   x.name = `${c.name} ${x.width} mm`;
               })
             }

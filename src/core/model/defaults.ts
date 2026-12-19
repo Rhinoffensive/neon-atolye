@@ -1,4 +1,5 @@
-import type { Doc, PlanSettings, StripProfile, TextItem } from './types';
+import type { Doc, PathItem, PlanSettings, StripProfile, TextItem } from './types';
+import { boardEqualizer } from '../templates';
 
 let counter = 0;
 export function uid(prefix = 'id'): string {
@@ -58,6 +59,8 @@ export const PRESET_COLORS: { name: string; color: string; jacket: string }[] = 
   { name: 'Mavi', color: '#2f6bff', jacket: '#dfe8ff' },
   { name: 'Kırmızı', color: '#ff2a3a', jacket: '#f5e1e3' },
   { name: 'Altın sarısı', color: '#ffb31a', jacket: '#f7edd9' },
+  { name: 'Sarı', color: '#ffd21f', jacket: '#f8f1d8' },
+  { name: 'Amber', color: '#ff9a1a', jacket: '#f8e9d6' },
   { name: 'Turuncu', color: '#ff6a1a', jacket: '#f8e6da' },
   { name: 'Pembe', color: '#ff3fb4', jacket: '#f8e2f0' },
   { name: 'Mor', color: '#a64dff', jacket: '#ece2f8' },
@@ -96,13 +99,33 @@ export function defaultText(profileId: string, over: Partial<TextItem> = {}): Te
   };
 }
 
+/** Strip on hand per colour (mm): what the app's starting project is planned against. */
+const STOCK_ON_HAND: Record<string, number> = { Mavi: 3000, Yeşil: 2000, Sarı: 2000, Amber: 4000, Kırmızı: 3000 };
+
+/** The project the app opens with (and "Yeni proje"): the equalizer for a 100 × 70 cm MDF. */
 export function newDoc(): Doc {
-  const p = defaultProfile();
-  return {
-    version: 1,
-    name: 'Yeni tabela',
-    profiles: [p],
-    items: [defaultText(p.id)],
-    settings: defaultSettings(),
-  };
+  const groupId = uid('grp');
+  const profiles: StripProfile[] = [];
+  const items: PathItem[] = boardEqualizer().map((part) => {
+    const preset = PRESET_COLORS.find((c) => c.color === part.color);
+    const prof = defaultProfile({
+      name: `${part.name} 6 mm`,
+      color: part.color,
+      jacketColor: preset?.jacket ?? '#f2f4f6',
+      stockMm: STOCK_ON_HAND[part.name] ?? 10000,
+    });
+    profiles.push(prof);
+    return {
+      id: uid('path'),
+      kind: 'path',
+      name: `Ekolayzır · ${part.name}`,
+      profileId: prof.id,
+      x: 0,
+      y: 0,
+      rotation: 0,
+      d: part.d,
+      groupId,
+    };
+  });
+  return { version: 1, name: 'Ekolayzır 100×70', profiles, items, settings: defaultSettings() };
 }

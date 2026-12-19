@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { TEMPLATES } from '../src/core/templates';
 import { planDesign } from '../src/core/plan/planner';
-import { defaultProfile, defaultSettings } from '../src/core/model/defaults';
+import { defaultProfile, defaultSettings, newDoc } from '../src/core/model/defaults';
 import { buildStrokes } from '../src/core/model/strokes';
 import { flattenPath } from '../src/core/geom/svgpath';
 import { rdp } from '../src/core/geom/polyline';
@@ -63,5 +63,26 @@ describe('templates', () => {
       expect(p.loop, `P${p.no}`).toBe(true);
       expect(p.darkTail, `P${p.no}`).toBeLessThan(0.5);
     }
+  });
+});
+
+describe('default project', () => {
+  it('opens with the equalizer for a 100 × 70 cm MDF, planned against the strip on hand', () => {
+    const doc = newDoc();
+    expect(doc.profiles.map((p) => `${p.name}: ${p.stockMm}`)).toEqual([
+      'Mavi 6 mm: 3000',
+      'Yeşil 6 mm: 2000',
+      'Sarı 6 mm: 2000',
+      'Amber 6 mm: 4000',
+      'Kırmızı 6 mm: 3000',
+    ]);
+    const r = planDesign(buildStrokes(doc, new Map()), doc.profiles, doc.settings);
+    // running short of strip is reported, anything else would be a design error
+    expect(r.issues.filter((i) => i.severity === 'error' && i.code !== 'stock').map((i) => i.message)).toEqual([]);
+    expect(r.pieces.length).toBe(19);
+    for (const p of r.pieces) expect(p.darkTail, `P${p.no}`).toBeLessThan(0.5);
+    // at least 5 cm of board left on every side
+    expect(r.bounds.maxX - r.bounds.minX).toBeLessThan(900);
+    expect(r.bounds.maxY - r.bounds.minY).toBeLessThan(600);
   });
 });
