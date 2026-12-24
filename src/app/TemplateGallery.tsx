@@ -130,10 +130,12 @@ function Grid({ list, onPick }: { list: NeonTemplate[]; onPick: (t: NeonTemplate
 
 type SetId = 'general' | 'uo';
 /** The gallery opens on the set that was looked at last. */
-let lastSet: SetId = 'general';
+let lastSet: SetId = 'uo';
 
-export function TemplateGallery({ onClose }: { onClose: () => void }) {
-  const [fresh, setFresh] = useState(false);
+/** `start`: the opening screen; a pick becomes a project of its own, or the last one goes on. */
+export function TemplateGallery({ start, onClose }: { start: boolean; onClose: () => void }) {
+  const docName = useStore((s) => s.doc.name);
+  const [fresh, setFresh] = useState(start);
   const [set, setSet] = useState(lastSet);
   const show = (s: SetId) => {
     lastSet = s;
@@ -147,12 +149,19 @@ export function TemplateGallery({ onClose }: { onClose: () => void }) {
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <header>
-          <b>Şablonlar</b>
-          <span className="muted small">6 mm şerit için çizildi, hepsi planlayıcıdan hatasız geçer</span>
-          <button className="icon" onClick={onClose}>
+          <b>{start ? '⚔️ Ultima Online neonları' : 'Şablonlar'}</b>
+          <span className="muted small">
+            {start ? 'Bir çizim seç, planı hazır gelsin' : '6 mm şerit için çizildi, hepsi planlayıcıdan hatasız geçer'}
+          </span>
+          <button className="icon" title="Kapat" onClick={onClose}>
             ✕
           </button>
         </header>
+        {start && (
+          <button className="accent tpl-continue" onClick={onClose}>
+            Projeme devam et: {docName} →
+          </button>
+        )}
         <div className="tpl-where">
           <span className="muted small">Seçtiğin şablon:</span>
           <button className={fresh ? '' : 'on'} onClick={() => setFresh(false)}>
@@ -164,11 +173,11 @@ export function TemplateGallery({ onClose }: { onClose: () => void }) {
         </div>
         <div className="tpl-where">
           <span className="muted small">Set:</span>
-          <button className={set === 'general' ? 'on' : ''} onClick={() => show('general')}>
-            Genel ({ANIMATED_TEMPLATES.length + TEMPLATES.length})
-          </button>
           <button className={set === 'uo' ? 'on' : ''} onClick={() => show('uo')}>
             ⚔️ Ultima Online ({UO_TEMPLATES.length})
+          </button>
+          <button className={set === 'general' ? 'on' : ''} onClick={() => show('general')}>
+            Genel ({ANIMATED_TEMPLATES.length + TEMPLATES.length})
           </button>
         </div>
         {set === 'general' ? <GeneralSet onPick={pick} /> : <UltimaSet onPick={pick} />}

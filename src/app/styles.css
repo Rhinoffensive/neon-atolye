@@ -1094,6 +1094,14 @@ button.accent {
 .tpl-card small {
   font-size: 10.5px;
 }
+/* the opening screen's way back to the last project */
+.tpl-continue {
+  align-self: flex-start;
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .tpl-where {
   display: flex;
   align-items: center;

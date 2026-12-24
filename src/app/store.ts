@@ -16,6 +16,8 @@ interface State {
   selectedPieceId: string | null;
   view: View;
   tool: Tool;
+  /** template gallery: 'start' = the opening screen, 'pick' = opened from the panel */
+  gallery: 'start' | 'pick' | null;
   strokes: DesignStroke[];
   plan: PlanResult | null;
   planMs: number;
@@ -58,6 +60,7 @@ export const useStore = create<State>((set, get) => ({
   selectedPieceId: null,
   view: 'plan',
   tool: 'select',
+  gallery: 'start',
   strokes: [],
   plan: null,
   planMs: 0,

@@ -3,6 +3,7 @@ import { useStore, type View } from './store';
 import { Canvas } from './Canvas';
 import { LeftPanel } from './LeftPanel';
 import { RightPanel } from './RightPanel';
+import { TemplateGallery } from './TemplateGallery';
 import { newDoc } from '../core/model/defaults';
 import type { Doc } from '../core/model/types';
 import { ArButton } from '../render/xr/ArView';
@@ -28,6 +29,7 @@ function download(name: string, data: BlobPart, type: string) {
 export function App() {
   const view = useStore((s) => s.view);
   const doc = useStore((s) => s.doc);
+  const gallery = useStore((s) => s.gallery);
   const past = useStore((s) => s.past.length);
   const future = useStore((s) => s.future.length);
   const { undo, redo, set, update, replaceDoc } = useStore.getState();
@@ -39,6 +41,11 @@ export function App() {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t.closest('input,textarea,select')) return;
+      if (useStore.getState().gallery) {
+        // the gallery covers the design: its keys must not change what is behind it
+        if (e.key === 'Escape') set({ gallery: null });
+        return;
+      }
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'z') {
         e.preventDefault();
@@ -186,6 +193,7 @@ export function App() {
         {busy && <div className="overlay-msg">{busy}</div>}
       </main>
       <RightPanel />
+      {gallery && <TemplateGallery start={gallery === 'start'} onClose={() => set({ gallery: null })} />}
     </div>
   );
 }

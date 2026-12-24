@@ -1,5 +1,4 @@
-import { useRef, useState } from 'react';
-import { TemplateGallery } from './TemplateGallery';
+import { useRef } from 'react';
 import { useStore } from './store';
 import { Num, Section, Select } from './ui';
 import { FONT_LIST } from '../core/text/svgfont';
@@ -22,7 +21,6 @@ export function LeftPanel() {
   const update = useStore((s) => s.update);
   const setS = useStore((s) => s.set);
   const fileRef = useRef<HTMLInputElement>(null);
-  const [gallery, setGallery] = useState(false);
   const sel = doc.items.find((i) => i.id === selectedItemId) ?? null;
 
   const addText = () => {
@@ -69,7 +67,7 @@ export function LeftPanel() {
             ✎ Çiz
           </button>
           <button onClick={() => fileRef.current?.click()}>⇪ SVG</button>
-          <button className="accent" onClick={() => setGallery(true)}>
+          <button className="accent" onClick={() => setS({ gallery: 'pick' })}>
             ★ Şablon
           </button>
           <input
@@ -116,7 +114,6 @@ export function LeftPanel() {
         </ul>
       </Section>
 
-      {gallery && <TemplateGallery onClose={() => setGallery(false)} />}
       {sel?.groupId && <GroupSection groupId={sel.groupId} />}
       {sel && (
         <Section title={sel.kind === 'text' ? 'Yazı' : 'Çizim'}>
