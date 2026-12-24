@@ -104,8 +104,18 @@ export function defaultText(profileId: string, over: Partial<TextItem> = {}): Te
   };
 }
 
-/** Strip on hand per colour (mm): what the app's starting project is planned against. */
-const STOCK_ON_HAND: Record<string, number> = { Mavi: 3000, Yeşil: 2000, Sarı: 2000, Amber: 4000, Kırmızı: 3000 };
+/**
+ * Strip on hand per colour (mm): what the starting project and the Ultima Online templates are
+ * planned against. There is one blue roll, ice blue; the starting project calls it "Mavi".
+ */
+const STOCK_ON_HAND: Record<string, number> = {
+  'Buz mavisi': 3000,
+  Mavi: 3000,
+  Yeşil: 2000,
+  Sarı: 2000,
+  Amber: 4000,
+  Kırmızı: 3000,
+};
 
 /** Strip on hand of a preset colour (mm); colours that are not on hand count as a 10 m roll. */
 export const stockOnHand = (colorName?: string): number => (colorName ? STOCK_ON_HAND[colorName] : undefined) ?? 10000;

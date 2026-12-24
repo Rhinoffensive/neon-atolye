@@ -18,6 +18,10 @@ export interface NeonTemplate {
   name: string;
   emoji: string;
   parts: TemplatePart[];
+  /** what the drawing shows (caption in the gallery) */
+  tip?: string;
+  /** Ultima Online spell: its words of power */
+  words?: string;
   /** animated template: the remote pattern and speed that play it, and what it shows */
   anim?: { mode: 'jump3' | 'fade3'; speed: number; tip: string };
 }

@@ -1,0 +1,189 @@
+/**
+ * Tracing kit for the game's own pictures. The Magery icons are 44 x 44 pixel ink drawings (the art
+ * sits in 3..41); a trace gives every line in icon pixels, one pixel becoming 11 mm of board. At that
+ * scale the tightest bend of the strip (R12) is about one pixel and two strips fit a pixel apart, so
+ * the neon can follow the original line for line.
+ */
+import { C, circle, type TemplatePart } from '../templates';
+
+// the five strips on hand
+export const AMBER = C.amber;
+export const RED = C.red;
+export const ICE = C.ice;
+export const YELLOW = C.lemon;
+export const GREEN = C.green;
+
+/** mm per icon pixel */
+export const PX = 11;
+const MID = 22;
+const R_MIN = 12.9;
+/** radius of a corner marked '*' */
+const R_CORNER = 14;
+
+const mm = (v: number) => (v - MID) * PX;
+export const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Contour point: [x, y] pulls a smooth curve, [x, y, r] is a corner of radius r (0 = cut there). */
+type Ctl = [number, number] | [number, number, number];
+
+/**
+ * Outline of lines and arcs steered by control points. Corners get exactly their radius; at plain
+ * points the line bends as gently as the neighbours leave room for (it passes the middle of the
+ * edges, not the points). Closed outlines start, and have their seam, in the middle of the first
+ * edge.
+ */
+function contour(points: Ctl[], closed = true): string {
+  const n = points.length;
+  const at = (i: number) => points[((i % n) + n) % n];
+  const len = (i: number) => Math.hypot(at(i + 1)[0] - at(i)[0], at(i + 1)[1] - at(i)[1]);
+  const isEnd = (i: number) => !closed && (i <= 0 || i >= n - 1);
+  const half = points.map((b, i) => {
+    if (isEnd(i)) return Math.PI / 2;
+    const a = at(i - 1);
+    const c = at(i + 1);
+    const u = Math.atan2(a[1] - b[1], a[0] - b[0]);
+    const v = Math.atan2(c[1] - b[1], c[0] - b[0]);
+    const d = Math.abs(u - v) % (2 * Math.PI);
+    return Math.min(d, 2 * Math.PI - d) / 2;
+  });
+  /** tangent length of a fixed corner; undefined for curve points */
+  const fixed = points.map((p, i) => (isEnd(i) ? 0 : p[2] === undefined ? undefined : p[2] / Math.tan(half[i])));
+  /** room a curve point has on the edge towards point j */
+  const room = (edge: number, j: number) => {
+    const f = fixed[((j % n) + n) % n];
+    return f === undefined ? len(edge) / 2 : len(edge) - f;
+  };
+  const t = points.map((_, i) => fixed[i] ?? Math.max(0, 0.995 * Math.min(room(i - 1, i - 1), room(i, i + 1))));
+  const on = (i: number, j: number, d: number): string => {
+    const [x, y] = at(i);
+    const [X, Y] = at(j);
+    const L = Math.hypot(X - x, Y - y) || 1;
+    return `${r2(x + ((X - x) / L) * d)} ${r2(y + ((Y - y) / L) * d)}`;
+  };
+  const turn = (i: number) => {
+    const [ax, ay] = at(i - 1);
+    const [bx, by] = at(i);
+    const [cx, cy] = at(i + 1);
+    return (bx - ax) * (cy - by) - (by - ay) * (cx - bx) > 0 ? 1 : 0;
+  };
+  const corner = (k: number) => {
+    const i = ((k % n) + n) % n;
+    const r = r2(t[i] * Math.tan(half[i]));
+    if (t[i] < 0.01 || r > 1e5) return `L${at(i)[0]} ${at(i)[1]}`;
+    return `L${on(i, i - 1, t[i])}A${r} ${r} 0 0 ${turn(i)} ${on(i, i + 1, t[i])}`;
+  };
+  if (!closed) {
+    let d = `M${at(0)[0]} ${at(0)[1]}`;
+    for (let i = 1; i < n - 1; i++) d += corner(i);
+    return `${d}L${at(n - 1)[0]} ${at(n - 1)[1]}`;
+  }
+  // the first edge's middle, or where its two bends leave a straight bit
+  const free = len(0) - t[0] - t[1 % n];
+  const start = on(0, 1, t[0] + free / 2);
+  let d = `M${start}`;
+  for (let k = 1; k <= n; k++) d += corner(k);
+  return `${d}L${start}Z`;
+}
+
+/**
+ * Smooth line through the given pixels: 'x y, x y, ...', closed by a trailing 'z'. A point marked
+ * '*' is a tight corner (R14) instead of a bend, one marked '!' stays sharp (the strip is cut
+ * there). Bends are kept at R12.9 or wider; where the pixels ask for less, the line passes a little
+ * inside the point.
+ */
+export function trace(path: string): string {
+  const closed = path.endsWith('z');
+  const pts = path
+    .replace(/z$/, '')
+    .split(',')
+    .map((s) => {
+      const [x, y] = s.replace(/[!*]/, '').trim().split(/\s+/).map(Number);
+      return { x: mm(x), y: mm(y), cut: s.includes('!'), corner: s.includes('*') };
+    });
+  const n = pts.length;
+  const at = (i: number) => ((i % n) + n) % n;
+  const isEnd = (i: number) => !closed && (i === 0 || i === n - 1);
+  const c = pts.map((p) => ({ x: p.x, y: p.y }));
+  /** edge directions at point i and half the angle between them */
+  const turn = (i: number) => {
+    const b = c[i];
+    const a = c[at(i - 1)];
+    const e = c[at(i + 1)];
+    const la = Math.hypot(a.x - b.x, a.y - b.y);
+    const le = Math.hypot(e.x - b.x, e.y - b.y);
+    const ux = (a.x - b.x) / la + (e.x - b.x) / le;
+    const uy = (a.y - b.y) / la + (e.y - b.y) / le;
+    const u = Math.hypot(ux, uy);
+    return { la, le, ux: ux / (u || 1), uy: uy / (u || 1), straight: u < 1e-6, half: Math.acos(Math.min(1, u / 2)) };
+  };
+  /** what point j takes of an edge of length len; undefined where it bends as gently as it can */
+  const taken = (j: number) => (isEnd(j) || pts[j].cut ? 0 : pts[j].corner ? R_CORNER / Math.tan(turn(j).half) : undefined);
+  const room = (len: number, j: number) => {
+    const t = taken(j);
+    return t === undefined ? len / 2 : len - t;
+  };
+  // steer the control points outwards until the bends pass through the pixels
+  for (let step = 0; step < 30; step++) {
+    const next = c.map((b, i) => {
+      const p = pts[i];
+      if (p.cut || p.corner || isEnd(i)) return b;
+      const { la, le, ux, uy, straight, half } = turn(i);
+      if (straight) return b;
+      const t = Math.min(room(la, at(i - 1)), room(le, at(i + 1)));
+      if (t * Math.tan(half) < R_MIN) return { x: b.x + 0.3 * (p.x - b.x), y: b.y + 0.3 * (p.y - b.y) };
+      const sag = t * (1 / Math.cos(half) - Math.tan(half));
+      return { x: b.x + 0.5 * (p.x - ux * sag - b.x), y: b.y + 0.5 * (p.y - uy * sag - b.y) };
+    });
+    next.forEach((q, i) => (c[i] = q));
+  }
+  return contour(
+    c.map((q, i): Ctl => (pts[i].cut || pts[i].corner ? [r2(q.x), r2(q.y), pts[i].cut ? 0 : R_CORNER] : [r2(q.x), r2(q.y)])),
+    closed,
+  );
+}
+
+/** Jagged version of a path: every point between its ends becomes a tight corner. */
+export const jag = (path: string): string => {
+  const pts = path.replace(/z$/, '').split(',');
+  const closed = path.endsWith('z');
+  const last = pts.length - 1;
+  return pts.map((s, i) => (/[!*]/.test(s) || (!closed && (i === 0 || i === last)) ? s : `${s}*`)).join(',') + (closed ? 'z' : '');
+};
+
+/** Lines of one colour, each a `trace` path (or ready path data starting with M). */
+export const ink = (name: string, color: string, ...lines: string[]): TemplatePart =>
+  ({ name, color, d: lines.map((l) => (l.startsWith('M') ? l : trace(l))).join('') });
+
+/** Circle of about r pixels around pixel x, y, made to light whole cut units (3 are the least). */
+export const circ = (x: number, y: number, r: number, seamDeg = 90): string => {
+  // 14.3 mm of the circle go to the seam: two caps and the gap between them
+  const units = Math.max(3, Math.round((2 * Math.PI * r * PX - 14.3) / 25));
+  return circle(mm(x), mm(y), r2((25 * units + 14.3) / (2 * Math.PI)), seamDeg);
+};
+/** Smallest circle the strip can make, R1.3 pixels. */
+export const dot = (x: number, y: number, seamDeg = 90): string => circ(x, y, 0, seamDeg);
+
+/** Ellipse traced through 12 points. */
+export const oval = (cx: number, cy: number, rx: number, ry: number): string =>
+  trace(
+    Array.from({ length: 12 }, (_, i) => {
+      const a = ((i * 30 + 105) * Math.PI) / 180;
+      return `${r2(cx + rx * Math.cos(a))} ${r2(cy + ry * Math.sin(a))}`;
+    }).join(',') + 'z',
+  );
+
+/** The same path moved, scaled and turned (degrees) in pixels. */
+export const shift = (path: string, dx: number, dy: number, k = 1, deg = 0): string => {
+  const co = Math.cos((deg * Math.PI) / 180) * k;
+  const si = Math.sin((deg * Math.PI) / 180) * k;
+  return path
+    .split(',')
+    .map((s) => {
+      const [, x, y, rest] = /^\s*(-?[\d.]+)\s+(-?[\d.]+)(.*)$/.exec(s)!;
+      return `${r2(dx + +x * co - +y * si)} ${r2(dy + +x * si + +y * co)}${rest}`;
+    })
+    .join(',');
+};
+/** The same path mirrored about x = ax. */
+export const mirrored = (path: string, ax = MID): string =>
+  path.replace(/(-?[\d.]+)(\s+-?[\d.]+)/g, (_m, x: string, y: string) => `${r2(2 * ax - +x)}${y}`);

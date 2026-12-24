@@ -1,7 +1,8 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { Fragment, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useStore } from './store';
 import { TEMPLATES, templateBounds, type NeonTemplate } from '../core/templates';
 import { ANIMATED_TEMPLATES } from '../core/animTemplates';
+import { UO_SECTIONS, UO_TEMPLATES } from '../core/uo';
 import { flattenPath } from '../core/geom/svgpath';
 import { boundsOf, boundsValid } from '../core/geom/vec';
 import { PRESET_COLORS, defaultProfile, defaultSettings, stockOnHand, uid } from '../core/model/defaults';
@@ -78,49 +79,66 @@ function Thumb({ t }: { t: NeonTemplate }) {
   const h = b.maxY - b.minY + 2 * pad;
   const a = t.anim;
   const style = a ? ({ '--cycle': `${(3 * stepSeconds(a.mode, a.speed)).toFixed(2)}s` } as CSSProperties) : undefined;
+  const glow = `url(#g-${t.id})`;
   return (
-    <svg viewBox={`${x} ${y} ${w} ${h}`} className={`tpl-thumb ${a?.mode ?? ''}`} style={style}>
-      <defs>
-        {/* user-space region: a straight line has an empty bounding box and would vanish */}
-        <filter id={`g-${t.id}`} filterUnits="userSpaceOnUse" x={x} y={y} width={w} height={h}>
-          <feGaussianBlur stdDeviation="5" result="b" />
-          <feMerge>
-            <feMergeNode in="b" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
-      </defs>
-      {t.parts.map((p, i) => (
-        <path
-          key={i}
-          className={p.channel ? `ch ch-${p.channel}` : undefined}
-          d={p.d}
-          fill="none"
-          stroke={p.color}
-          strokeWidth={7}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          filter={`url(#g-${t.id})`}
-        />
-      ))}
-    </svg>
+    <div className={`tpl-thumb ${a?.mode ?? ''}`} style={style}>
+      <svg viewBox={`${x} ${y} ${w} ${h}`}>
+        <defs>
+          {/* user-space region: a straight line has an empty bounding box and would vanish */}
+          <filter id={`g-${t.id}`} filterUnits="userSpaceOnUse" x={x} y={y} width={w} height={h}>
+            <feGaussianBlur stdDeviation="5" result="b" />
+            <feMerge>
+              <feMergeNode in="b" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+        {/* one glow for the whole drawing; animated frames fade on their own, so each has its own */}
+        <g fill="none" strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" filter={a ? undefined : glow}>
+          {t.parts.map((p, i) => (
+            <path key={i} className={p.channel ? `ch ch-${p.channel}` : undefined} d={p.d} stroke={p.color} filter={a ? glow : undefined} />
+          ))}
+        </g>
+      </svg>
+    </div>
   );
 }
 
 function Card({ t, onPick }: { t: NeonTemplate; onPick: (t: NeonTemplate) => void }) {
+  const tip = t.anim?.tip ?? t.tip;
   return (
-    <button className="tpl-card" onClick={() => onPick(t)} title={t.anim?.tip}>
+    <button className="tpl-card" onClick={() => onPick(t)}>
       <Thumb t={t} />
       <span>
         {t.emoji} {t.name}
       </span>
-      {t.anim && <small className="muted">{t.anim.tip}</small>}
+      {t.words && <em>{t.words}</em>}
+      {tip && <small className="muted">{tip}</small>}
     </button>
   );
 }
 
+function Grid({ list, onPick }: { list: NeonTemplate[]; onPick: (t: NeonTemplate) => void }) {
+  return (
+    <div className="tpl-grid">
+      {list.map((t) => (
+        <Card key={t.id} t={t} onPick={onPick} />
+      ))}
+    </div>
+  );
+}
+
+type SetId = 'general' | 'uo';
+/** The gallery opens on the set that was looked at last. */
+let lastSet: SetId = 'general';
+
 export function TemplateGallery({ onClose }: { onClose: () => void }) {
   const [fresh, setFresh] = useState(false);
+  const [set, setSet] = useState(lastSet);
+  const show = (s: SetId) => {
+    lastSet = s;
+    setSet(s);
+  };
   const pick = (t: NeonTemplate) => {
     insertTemplate(t, fresh);
     onClose();
@@ -144,25 +162,69 @@ export function TemplateGallery({ onClose }: { onClose: () => void }) {
             Yeni proje olsun
           </button>
         </div>
-        <h4 className="tpl-section">
-          🎛 Hareketli
-          <span className="muted small">
-            Kareler kontrolcünün R, G, B çıkışlarına bağlı. Önizleme → 🎛 Kumanda → ▶ ile oynar.
-          </span>
-        </h4>
-        <div className="tpl-grid">
-          {ANIMATED_TEMPLATES.map((t) => (
-            <Card key={t.id} t={t} onPick={pick} />
-          ))}
+        <div className="tpl-where">
+          <span className="muted small">Set:</span>
+          <button className={set === 'general' ? 'on' : ''} onClick={() => show('general')}>
+            Genel ({ANIMATED_TEMPLATES.length + TEMPLATES.length})
+          </button>
+          <button className={set === 'uo' ? 'on' : ''} onClick={() => show('uo')}>
+            ⚔️ Ultima Online ({UO_TEMPLATES.length})
+          </button>
         </div>
-        <h4 className="tpl-section">Sabit</h4>
-        <div className="tpl-grid">
-          {TEMPLATES.map((t) => (
-            <Card key={t.id} t={t} onPick={pick} />
-          ))}
-        </div>
+        {set === 'general' ? <GeneralSet onPick={pick} /> : <UltimaSet onPick={pick} />}
         <p className="hint">Ekledikten sonra sol panelde "Grup genişliği" ile boyutlandır; parçalar birlikte taşınır.</p>
       </div>
     </div>
+  );
+}
+
+function GeneralSet({ onPick }: { onPick: (t: NeonTemplate) => void }) {
+  return (
+    <>
+      <h4 className="tpl-section">
+        🎛 Hareketli
+        <span className="muted small">
+          Kareler kontrolcünün R, G, B çıkışlarına bağlı. Önizleme → 🎛 Kumanda → ▶ ile oynar.
+        </span>
+      </h4>
+      <Grid list={ANIMATED_TEMPLATES} onPick={onPick} />
+      <h4 className="tpl-section">Sabit</h4>
+      <Grid list={TEMPLATES} onPick={onPick} />
+    </>
+  );
+}
+
+function UltimaSet({ onPick }: { onPick: (t: NeonTemplate) => void }) {
+  const nav = useRef<HTMLElement>(null);
+  const jumpTo = (id: string) => {
+    const heading = document.getElementById(`uo-set-${id}`);
+    if (!heading) return;
+    // stop below the buttons, which take two rows on a phone
+    heading.style.scrollMarginTop = `${nav.current?.offsetHeight ?? 0}px`;
+    heading.scrollIntoView({ block: 'start' });
+  };
+  return (
+    <>
+      <p className="hint">
+        Oyunun kendi ikonlarının ve item çizimlerinin üstünden çizildi. Yalnızca eldeki beş renk var: amber, kırmızı, buz mavisi, sarı,
+        yeşil. Her çizim tek başına eldeki metraja sığar.
+      </p>
+      <nav className="tpl-jump" ref={nav}>
+        {UO_SECTIONS.map((s) => (
+          <button key={s.id} title={s.title} onClick={() => jumpTo(s.id)}>
+            {s.jump}
+          </button>
+        ))}
+      </nav>
+      {UO_SECTIONS.map((s) => (
+        <Fragment key={s.id}>
+          <h4 className="tpl-section" id={`uo-set-${s.id}`}>
+            {s.title}
+            {s.note && <span className="muted small">{s.note}</span>}
+          </h4>
+          <Grid list={s.templates} onPick={onPick} />
+        </Fragment>
+      ))}
+    </>
   );
 }

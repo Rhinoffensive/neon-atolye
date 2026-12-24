@@ -1066,14 +1066,33 @@ button.accent {
 .tpl-card:hover {
   border-color: var(--accent);
 }
+/* the drawing's box keeps its size, so cards out of view need not be drawn */
 .tpl-thumb {
+  position: relative;
   width: 100%;
   aspect-ratio: 1;
+  content-visibility: auto;
+}
+.tpl-thumb svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.tpl-card span,
+.tpl-card em,
+.tpl-card small {
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+}
+.tpl-card em {
+  margin-top: -3px;
+  font-size: 11px;
+  color: var(--wire);
 }
 .tpl-card small {
   font-size: 10.5px;
-  line-height: 1.25;
-  text-align: center;
 }
 .tpl-where {
   display: flex;
@@ -1091,6 +1110,21 @@ button.accent {
 }
 .tpl-section span {
   font-weight: 400;
+}
+/* jump buttons of a long set stay at the top of the scrolling window */
+.tpl-jump {
+  position: sticky;
+  top: -14px;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -6px -14px;
+  padding: 10px 14px;
+  background: var(--panel);
+}
+.tpl-jump button {
+  min-width: 34px;
 }
 /* animated templates: each output's frame takes its turn, as JUMP3 / FADE3 play it */
 .tpl-thumb .ch {

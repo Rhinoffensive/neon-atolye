@@ -296,7 +296,8 @@ export function Canvas() {
           <rect width={gridMinor * 5} height={gridMinor * 5} fill="url(#grid)" />
           <path d={`M${gridMinor * 5} 0L0 0 0 ${gridMinor * 5}`} fill="none" stroke="var(--grid-major)" strokeWidth={px} />
         </pattern>
-        <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+        {/* user-space region: a straight line has an empty bounding box and would vanish */}
+        <filter id="glow" filterUnits="userSpaceOnUse" x={vb.x} y={vb.y} width={vb.w} height={vb.h}>
           <feGaussianBlur stdDeviation={Math.max(1.5, 2.5)} result="b" />
           <feMerge>
             <feMergeNode in="b" />
@@ -341,20 +342,21 @@ export function Canvas() {
           />
         ))}
 
-      {/* design centrelines */}
-      {strokeEls.map(({ s, d }) => (
-        <path
-          key={s.id}
-          d={d}
-          fill="none"
-          stroke={view === 'design' ? profOf(s.profileId).color : 'var(--centre)'}
-          strokeWidth={view === 'design' ? 2.2 * px : px}
-          strokeDasharray={view === 'design' ? undefined : `${4 * px} ${3 * px}`}
-          filter={view === 'design' ? 'url(#glow)' : undefined}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      ))}
+      {/* design centrelines, one glow for all of them */}
+      <g filter={view === 'design' ? 'url(#glow)' : undefined}>
+        {strokeEls.map(({ s, d }) => (
+          <path
+            key={s.id}
+            d={d}
+            fill="none"
+            stroke={view === 'design' ? profOf(s.profileId).color : 'var(--centre)'}
+            strokeWidth={view === 'design' ? 2.2 * px : px}
+            strokeDasharray={view === 'design' ? undefined : `${4 * px} ${3 * px}`}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ))}
+      </g>
 
       {(view === 'plan' || view === 'build') && plan && (
         <g>

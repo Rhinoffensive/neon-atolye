@@ -1,14 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import { TEMPLATES } from '../src/core/templates';
 import { ANIMATED_TEMPLATES } from '../src/core/animTemplates';
+import { UO_SECTIONS, UO_SPELLS, UO_TEMPLATES } from '../src/core/uo';
 import { planDesign } from '../src/core/plan/planner';
-import { defaultProfile, defaultSettings, newDoc } from '../src/core/model/defaults';
+import { PRESET_COLORS, defaultProfile, defaultSettings, newDoc, stockOnHand } from '../src/core/model/defaults';
 import { buildStrokes } from '../src/core/model/strokes';
 import { flattenPath } from '../src/core/geom/svgpath';
 import { rdp } from '../src/core/geom/polyline';
 import type { Doc, PathItem } from '../src/core/model/types';
 
-const ALL = [...ANIMATED_TEMPLATES, ...TEMPLATES];
+const ALL = [...ANIMATED_TEMPLATES, ...TEMPLATES, ...UO_TEMPLATES];
 
 /** Lay a template out as a document: one path item per part, one strip profile per colour. */
 function templateDoc(id: string): Doc {
@@ -87,6 +88,39 @@ describe('templates', () => {
     for (const p of r.pieces) {
       expect(p.loop, `P${p.no}`).toBe(true);
       expect(p.darkTail, `P${p.no}`).toBeLessThan(0.5);
+    }
+  });
+});
+
+describe('Ultima Online set', () => {
+  it('holds the whole spellbook, eight circles of eight in the order of the game', () => {
+    const circles = UO_SECTIONS.filter((s) => s.id.startsWith('circle-'));
+    expect(circles.map((c) => c.templates.length)).toEqual([8, 8, 8, 8, 8, 8, 8, 8]);
+    expect(circles.flatMap((c) => c.templates)).toEqual(UO_SPELLS);
+    expect(circles.map((c) => c.templates[0].name)).toEqual([
+      'Clumsy',
+      'Agility',
+      'Bless',
+      'Arch Cure',
+      'Blade Spirits',
+      'Dispel',
+      'Chain Lightning',
+      'Earthquake',
+    ]);
+    for (const s of UO_SPELLS) expect(s.words, s.id).toBeTruthy();
+  });
+
+  it('every drawing can be built on its own from the strip on hand', () => {
+    for (const t of UO_TEMPLATES) {
+      const doc = templateDoc(t.id);
+      for (const p of doc.profiles) {
+        const color = PRESET_COLORS.find((c) => c.color === p.color)?.name;
+        p.stockMm = stockOnHand(color);
+        // a colour that is not on hand would count as a 10 m roll
+        expect(p.stockMm, `${t.id}: ${color}`).toBeLessThan(10000);
+      }
+      const r = planDesign(buildStrokes(doc, new Map()), doc.profiles, doc.settings);
+      expect(r.issues.filter((i) => i.severity === 'error').map((i) => i.message), t.id).toEqual([]);
     }
   });
 });
