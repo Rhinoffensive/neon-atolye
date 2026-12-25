@@ -1,10 +1,10 @@
 /**
- * Tracing kit for the game's own pictures. The Magery icons are 44 x 44 pixel ink drawings (the art
- * sits in 3..41); a trace gives every line in icon pixels, one pixel becoming 11 mm of board. At that
- * scale the tightest bend of the strip (R12) is about one pixel and two strips fit a pixel apart, so
- * the neon can follow the original line for line.
+ * Drawing kit of the themed sets. Every drawing lives on a grid centred on 22, 22 (wide ones reach past
+ * 0 and 44), one grid unit being 11 mm of board. The grid comes from the 44 x 44 pixel spell icons the
+ * first set was drawn over; it fits the strip well: the tightest bend (R12) is about one unit and two
+ * strips fit a unit apart.
  */
-import { C, circle, type TemplatePart } from '../templates';
+import { C, circle, type NeonTemplate, type TemplatePart } from '../templates';
 
 // the five strips on hand
 export const AMBER = C.amber;
@@ -13,7 +13,7 @@ export const ICE = C.ice;
 export const YELLOW = C.lemon;
 export const GREEN = C.green;
 
-/** mm per icon pixel */
+/** mm per grid unit */
 export const PX = 11;
 const MID = 22;
 const R_MIN = 12.9;
@@ -172,18 +172,53 @@ export const oval = (cx: number, cy: number, rx: number, ry: number): string =>
     }).join(',') + 'z',
   );
 
-/** The same path moved, scaled and turned (degrees) in pixels. */
+/** Ready path data (absolute M, L, A, Z: what `circ` returns) with every point sent through `to`. */
+const mapData = (d: string, to: (x: number, y: number) => [number, number], k = 1, flip = false): string =>
+  d.replace(/([MLA])([^MLAZ]*)/g, (_m, cmd: string, args: string) => {
+    const n = args.trim().split(/[\s,]+/).map(Number);
+    const [x, y] = to(n[n.length - 2] / PX + MID, n[n.length - 1] / PX + MID);
+    const end = `${r2(mm(x))} ${r2(mm(y))}`;
+    return cmd === 'A' ? `A${r2(n[0] * k)} ${r2(n[1] * k)} 0 ${n[3]} ${flip ? 1 - n[4] : n[4]} ${end}` : `${cmd}${end}`;
+  });
+
+/** The same path moved, scaled and turned (degrees) in grid units. */
 export const shift = (path: string, dx: number, dy: number, k = 1, deg = 0): string => {
   const co = Math.cos((deg * Math.PI) / 180) * k;
   const si = Math.sin((deg * Math.PI) / 180) * k;
+  const to = (x: number, y: number): [number, number] => [dx + x * co - y * si, dy + x * si + y * co];
+  if (path.startsWith('M')) return mapData(path, to, k);
   return path
     .split(',')
     .map((s) => {
       const [, x, y, rest] = /^\s*(-?[\d.]+)\s+(-?[\d.]+)(.*)$/.exec(s)!;
-      return `${r2(dx + +x * co - +y * si)} ${r2(dy + +x * si + +y * co)}${rest}`;
+      const [X, Y] = to(+x, +y);
+      return `${r2(X)} ${r2(Y)}${rest}`;
     })
     .join(',');
 };
 /** The same path mirrored about x = ax. */
 export const mirrored = (path: string, ax = MID): string =>
-  path.replace(/(-?[\d.]+)(\s+-?[\d.]+)/g, (_m, x: string, y: string) => `${r2(2 * ax - +x)}${y}`);
+  path.startsWith('M')
+    ? mapData(path, (x, y) => [2 * ax - x, y], 1, true)
+    : path.replace(/(-?[\d.]+)(\s+-?[\d.]+)/g, (_m, x: string, y: string) => `${r2(2 * ax - +x)}${y}`);
+/** Each path together with its mirror image about the middle of the grid. */
+export const both = (...paths: string[]): string[] => paths.flatMap((p) => [p, mirrored(p)]);
+
+/** The same paths k times as large about the middle of the grid. */
+export const zoom =
+  (k: number) =>
+  (...paths: string[]): string[] =>
+    paths.map((p) => shift(p, MID * (1 - k), MID * (1 - k), k));
+/** Pixel position under `zoom(k)`. */
+export const zoomed = (k: number, v: number) => r2(MID + (v - MID) * k);
+
+/** Maker of a set's templates: ids start with the prefix of the set. */
+export const maker =
+  (prefix: string) =>
+  (id: string, name: string, emoji: string, tip: string, parts: TemplatePart[]): NeonTemplate => ({
+    id: `${prefix}-${id}`,
+    name,
+    emoji,
+    tip,
+    parts,
+  });

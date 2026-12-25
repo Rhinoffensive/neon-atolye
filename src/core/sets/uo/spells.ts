@@ -1,13 +1,13 @@
 /**
  * The 64 Magery spells of Ultima Online, traced line for line from the game's own spell icons (see
- * icon.ts for the scale), in spellbook order: eight circles of eight. Names and words of power as in
+ * kit.ts for the scale), in spellbook order: eight circles of eight. Names and words of power as in
  * the game client.
  *
  * The icons are brown ink on parchment. Here amber is the ink and red its heavy, almost black
  * strokes; ice blue, yellow and green are kept for the magic itself.
  */
-import type { NeonTemplate, TemplatePart } from '../templates';
-import { AMBER, GREEN, ICE, RED, YELLOW, circ, dot, ink, jag, mirrored, oval, shift } from './icon';
+import type { NeonTemplate, TemplatePart } from '../../templates';
+import { AMBER, GREEN, ICE, RED, YELLOW, circ, dot, ink, jag, mirrored, oval, shift } from '../kit';
 
 // ---------------------------------------------------------------- shapes several icons share
 

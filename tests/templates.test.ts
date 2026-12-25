@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { TEMPLATES } from '../src/core/templates';
 import { ANIMATED_TEMPLATES } from '../src/core/animTemplates';
-import { UO_SECTIONS, UO_SPELLS, UO_TEMPLATES } from '../src/core/uo';
+import { THEME_SETS, THEME_TEMPLATES, templatesOf } from '../src/core/sets';
+import { UO, UO_SPELLS } from '../src/core/sets/uo';
+import { circ, mirrored, shift } from '../src/core/sets/kit';
 import { planDesign } from '../src/core/plan/planner';
 import { PRESET_COLORS, defaultProfile, defaultSettings, newDoc, stockOnHand } from '../src/core/model/defaults';
 import { buildStrokes } from '../src/core/model/strokes';
@@ -9,7 +11,7 @@ import { flattenPath } from '../src/core/geom/svgpath';
 import { rdp } from '../src/core/geom/polyline';
 import type { Doc, PathItem } from '../src/core/model/types';
 
-const ALL = [...ANIMATED_TEMPLATES, ...TEMPLATES, ...UO_TEMPLATES];
+const ALL = [...ANIMATED_TEMPLATES, ...TEMPLATES, ...THEME_TEMPLATES];
 
 /** Lay a template out as a document: one path item per part, one strip profile per colour. */
 function templateDoc(id: string): Doc {
@@ -94,7 +96,7 @@ describe('templates', () => {
 
 describe('Ultima Online set', () => {
   it('holds the whole spellbook, eight circles of eight in the order of the game', () => {
-    const circles = UO_SECTIONS.filter((s) => s.id.startsWith('circle-'));
+    const circles = UO.sections.filter((s) => s.id.startsWith('circle-'));
     expect(circles.map((c) => c.templates.length)).toEqual([8, 8, 8, 8, 8, 8, 8, 8]);
     expect(circles.flatMap((c) => c.templates)).toEqual(UO_SPELLS);
     expect(circles.map((c) => c.templates[0].name)).toEqual([
@@ -109,19 +111,50 @@ describe('Ultima Online set', () => {
     ]);
     for (const s of UO_SPELLS) expect(s.words, s.id).toBeTruthy();
   });
+});
 
-  it('every drawing can be built on its own from the strip on hand', () => {
-    for (const t of UO_TEMPLATES) {
-      const doc = templateDoc(t.id);
-      for (const p of doc.profiles) {
-        const color = PRESET_COLORS.find((c) => c.color === p.color)?.name;
-        p.stockMm = stockOnHand(color);
-        // a colour that is not on hand would count as a 10 m roll
-        expect(p.stockMm, `${t.id}: ${color}`).toBeLessThan(10000);
-      }
-      const r = planDesign(buildStrokes(doc, new Map()), doc.profiles, doc.settings);
-      expect(r.issues.filter((i) => i.severity === 'error').map((i) => i.message), t.id).toEqual([]);
+describe('themed sets', () => {
+  it('ids carry the prefix of their set and are used once', () => {
+    for (const set of THEME_SETS)
+      for (const t of templatesOf(set)) expect(t.id.startsWith(`${set.id}-`), t.id).toBe(true);
+    expect(new Set(THEME_SETS.map((s) => s.id)).size).toBe(THEME_SETS.length);
+    expect(new Set(ALL.map((t) => t.id)).size).toBe(ALL.length);
+  });
+
+  it('every part of a drawing lights something', () => {
+    for (const t of THEME_TEMPLATES) {
+      const strokes = buildStrokes(templateDoc(t.id), new Map());
+      t.parts.forEach((p, i) => expect(strokes.some((s) => s.itemId === `it${i}`), `${t.id}/${p.name}`).toBe(true));
     }
+  });
+
+  for (const set of THEME_SETS)
+    it(`${set.emoji} ${set.title}: every drawing can be built on its own from the strip on hand`, () => {
+      for (const t of templatesOf(set)) {
+        const doc = templateDoc(t.id);
+        for (const p of doc.profiles) {
+          const color = PRESET_COLORS.find((c) => c.color === p.color)?.name;
+          p.stockMm = stockOnHand(color);
+          // a colour that is not on hand would count as a 10 m roll
+          expect(p.stockMm, `${t.id}: ${color}`).toBeLessThan(10000);
+        }
+        const r = planDesign(buildStrokes(doc, new Map()), doc.profiles, doc.settings);
+        expect(r.issues.filter((i) => i.severity === 'error').map((i) => i.message), t.id).toEqual([]);
+        // and fits the 100 x 70 cm board with 5 cm to spare on every side
+        expect(r.bounds.maxX - r.bounds.minX, t.id).toBeLessThan(900);
+        expect(r.bounds.maxY - r.bounds.minY, t.id).toBeLessThan(600);
+      }
+    });
+
+  it('circles can be mirrored, moved and turned like any other line', () => {
+    const at = (d: string) => {
+      const pts = flattenPath(d)[0].pts;
+      const mid = (v: number[]) => (Math.min(...v) + Math.max(...v)) / 2 / 11 + 22;
+      return [mid(pts.map((p) => p.x)), mid(pts.map((p) => p.y))].map((v) => Math.round(v * 10) / 10);
+    };
+    expect(at(circ(10, 30, 3))).toEqual([10, 30]);
+    expect(at(mirrored(circ(10, 30, 3)))).toEqual([34, 30]);
+    expect(at(shift(circ(10, 0, 3), 22, 22, 1, 90))).toEqual([22, 32]);
   });
 });
 

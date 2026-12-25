@@ -1,19 +1,11 @@
 /**
  * Ultima Online items as neon drawings, traced like the spell icons from the game's own pictures:
- * the art of every item is laid under the 44 × 44 pixel grid of icon.ts and followed line by line.
+ * the art of every item is laid under the 44 × 44 pixel grid of kit.ts and followed line by line.
  * Colours follow the art too: ICE for steel, stone and white cloth, AMBER for wood, cork and
  * leather, RED for blood, dark shading and red dye.
  */
-import type { NeonTemplate, TemplatePart } from '../templates';
-import { AMBER, GREEN, ICE, RED, YELLOW, circ, dot, ink, jag, oval, r2, shift } from './icon';
-
-/** The same paths k times as large about the middle of the icon. */
-const zoom =
-  (k: number) =>
-  (...paths: string[]): string[] =>
-    paths.map((p) => shift(p, 22 * (1 - k), 22 * (1 - k), k));
-/** Pixel position under `zoom(k)`. */
-const zoomed = (k: number, v: number) => r2(22 + (v - 22) * k);
+import type { NeonTemplate, TemplatePart } from '../../templates';
+import { AMBER, GREEN, ICE, RED, YELLOW, circ, dot, ink, jag, maker, oval, r2, shift, zoom, zoomed } from '../kit';
 
 // ---------------------------------------------------------------- items
 
@@ -327,7 +319,7 @@ const sulfurousAsh = (): TemplatePart[] => [
   ink('Kavanozlar', YELLOW, '24.6 15.5, 25.2 19.4, 27.4 21.2, 30 21.2', '30.9 21.6, 31.6 25.4, 34 27.4, 37.4 27.4, 39.8 25.4, 40.5 21.6'),
 ];
 
-const item = (id: string, name: string, emoji: string, tip: string, parts: TemplatePart[]): NeonTemplate => ({ id: `uo-${id}`, name, emoji, tip, parts });
+const item = maker('uo');
 
 export const UO_ITEMS: NeonTemplate[] = [
   item('cage', 'Cage', '⛓️', 'Demir parmaklıklı hapishane arabası', cage()),

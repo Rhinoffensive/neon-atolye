@@ -2,7 +2,7 @@ import { Fragment, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useStore } from './store';
 import { TEMPLATES, templateBounds, type NeonTemplate } from '../core/templates';
 import { ANIMATED_TEMPLATES } from '../core/animTemplates';
-import { UO_SECTIONS, UO_TEMPLATES } from '../core/uo';
+import { THEME_SETS, templatesOf, type ThemeSet } from '../core/sets';
 import { flattenPath } from '../core/geom/svgpath';
 import { boundsOf, boundsValid } from '../core/geom/vec';
 import { PRESET_COLORS, defaultProfile, defaultSettings, stockOnHand, uid } from '../core/model/defaults';
@@ -128,18 +128,20 @@ function Grid({ list, onPick }: { list: NeonTemplate[]; onPick: (t: NeonTemplate
   );
 }
 
-type SetId = 'general' | 'uo';
-/** The gallery opens on the set that was looked at last. */
-let lastSet: SetId = 'uo';
+/** The tab of the drawings that belong to no theme. */
+const GENERAL = 'general';
+/** The gallery opens on the set that was looked at last; the first one opens the site. */
+let lastSet = THEME_SETS[0].id;
 
 /** `start`: the opening screen; a pick becomes a project of its own, or the last one goes on. */
 export function TemplateGallery({ start, onClose }: { start: boolean; onClose: () => void }) {
   const docName = useStore((s) => s.doc.name);
   const [fresh, setFresh] = useState(start);
-  const [set, setSet] = useState(lastSet);
-  const show = (s: SetId) => {
-    lastSet = s;
-    setSet(s);
+  const [setId, setSetId] = useState(lastSet);
+  const set = THEME_SETS.find((s) => s.id === setId);
+  const show = (id: string) => {
+    lastSet = id;
+    setSetId(id);
   };
   const pick = (t: NeonTemplate) => {
     insertTemplate(t, fresh);
@@ -149,7 +151,7 @@ export function TemplateGallery({ start, onClose }: { start: boolean; onClose: (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <header>
-          <b>{start ? '⚔️ Ultima Online neonları' : 'Şablonlar'}</b>
+          <b>{!start ? 'Şablonlar' : set ? `${set.emoji} ${set.title} neonları` : 'Hazır neonlar'}</b>
           <span className="muted small">
             {start ? 'Bir çizim seç, planı hazır gelsin' : '6 mm şerit için çizildi, hepsi planlayıcıdan hatasız geçer'}
           </span>
@@ -173,14 +175,16 @@ export function TemplateGallery({ start, onClose }: { start: boolean; onClose: (
         </div>
         <div className="tpl-where">
           <span className="muted small">Set:</span>
-          <button className={set === 'uo' ? 'on' : ''} onClick={() => show('uo')}>
-            ⚔️ Ultima Online ({UO_TEMPLATES.length})
-          </button>
-          <button className={set === 'general' ? 'on' : ''} onClick={() => show('general')}>
+          {THEME_SETS.map((s) => (
+            <button key={s.id} className={s.id === setId ? 'on' : ''} onClick={() => show(s.id)}>
+              {s.emoji} {s.short} ({templatesOf(s).length})
+            </button>
+          ))}
+          <button className={setId === GENERAL ? 'on' : ''} onClick={() => show(GENERAL)}>
             Genel ({ANIMATED_TEMPLATES.length + TEMPLATES.length})
           </button>
         </div>
-        {set === 'general' ? <GeneralSet onPick={pick} /> : <UltimaSet onPick={pick} />}
+        {set ? <ThemeSetView key={set.id} set={set} onPick={pick} /> : <GeneralSet onPick={pick} />}
         <p className="hint">Ekledikten sonra sol panelde "Grup genişliği" ile boyutlandır; parçalar birlikte taşınır.</p>
       </div>
     </div>
@@ -203,10 +207,11 @@ function GeneralSet({ onPick }: { onPick: (t: NeonTemplate) => void }) {
   );
 }
 
-function UltimaSet({ onPick }: { onPick: (t: NeonTemplate) => void }) {
+function ThemeSetView({ set, onPick }: { set: ThemeSet; onPick: (t: NeonTemplate) => void }) {
   const nav = useRef<HTMLElement>(null);
-  const jumpTo = (id: string) => {
-    const heading = document.getElementById(`uo-set-${id}`);
+  const headingId = (section: string) => `set-${set.id}-${section}`;
+  const jumpTo = (section: string) => {
+    const heading = document.getElementById(headingId(section));
     if (!heading) return;
     // stop below the buttons, which take two rows on a phone
     heading.style.scrollMarginTop = `${nav.current?.offsetHeight ?? 0}px`;
@@ -215,19 +220,18 @@ function UltimaSet({ onPick }: { onPick: (t: NeonTemplate) => void }) {
   return (
     <>
       <p className="hint">
-        Oyunun kendi ikonlarının ve item çizimlerinin üstünden çizildi. Yalnızca eldeki beş renk var: amber, kırmızı, buz mavisi, sarı,
-        yeşil. Her çizim tek başına eldeki metraja sığar.
+        {set.hint} Yalnızca eldeki beş renk var: amber, kırmızı, buz mavisi, sarı, yeşil. Her çizim tek başına eldeki metraja sığar.
       </p>
       <nav className="tpl-jump" ref={nav}>
-        {UO_SECTIONS.map((s) => (
+        {set.sections.map((s) => (
           <button key={s.id} title={s.title} onClick={() => jumpTo(s.id)}>
             {s.jump}
           </button>
         ))}
       </nav>
-      {UO_SECTIONS.map((s) => (
+      {set.sections.map((s) => (
         <Fragment key={s.id}>
-          <h4 className="tpl-section" id={`uo-set-${s.id}`}>
+          <h4 className="tpl-section" id={headingId(s.id)}>
             {s.title}
             {s.note && <span className="muted small">{s.note}</span>}
           </h4>
