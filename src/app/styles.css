@@ -1118,6 +1118,26 @@ svg.strip {
     min-height: 34px;
   }
 }
+/* the faces and packs of the drawing keep their place below the remote */
+.stage:has(.tray.looks) .remote {
+  bottom: 82px;
+  max-height: calc(100% - 92px);
+}
+@media (max-width: 900px) {
+  .stage:has(.tray.looks) .remote {
+    max-height: min(62%, 100% - 142px);
+  }
+}
+/* phones have no room for both: the faces wait until the remote is folded or closed */
+@media (max-width: 620px) {
+  .stage:has(.tray.looks) .remote:not(.collapsed) {
+    bottom: 10px;
+    max-height: 62%;
+  }
+  .stage:has(.remote:not(.collapsed)) .tray.looks {
+    display: none;
+  }
+}
 
 .ar-btn {
   border-color: #3a2a4a;
