@@ -3,7 +3,8 @@ import { TEMPLATES } from '../src/core/templates';
 import { ANIMATED_TEMPLATES } from '../src/core/animTemplates';
 import { THEME_SETS, THEME_TEMPLATES, templatesOf } from '../src/core/sets';
 import { UO, UO_SPELLS } from '../src/core/sets/uo';
-import { circ, mirrored, shift } from '../src/core/sets/kit';
+import { circ, ink, mirrored, shift } from '../src/core/sets/kit';
+import { word } from '../src/core/sets/letters';
 import { planDesign } from '../src/core/plan/planner';
 import { PRESET_COLORS, defaultProfile, defaultSettings, newDoc, stockOnHand } from '../src/core/model/defaults';
 import { buildStrokes } from '../src/core/model/strokes';
@@ -145,6 +146,19 @@ describe('themed sets', () => {
         expect(r.bounds.maxY - r.bounds.minY, t.id).toBeLessThan(600);
       }
     });
+
+  it('circles and closed letters light whole cut units: no dark end is left in the loop', () => {
+    const profile = defaultProfile({ id: 'P0' });
+    const tail = (d: string) => {
+      const doc: Doc = { ...templateDoc(ALL[0].id), profiles: [profile], items: [{ id: 'a', kind: 'path', name: 'a', profileId: 'P0', x: 0, y: 0, rotation: 0, d }] };
+      const { pieces } = planDesign(buildStrokes(doc, new Map()), doc.profiles, doc.settings);
+      expect(pieces.length).toBe(1);
+      return pieces[0].darkTail;
+    };
+    for (const r of [0, 1.3, 1.8, 2.6, 3.4, 4.6, 7, 12]) expect(tail(circ(22, 22, r)), `R${r}`).toBeLessThan(2);
+    for (const c of 'O0D')
+      for (const k of [1, 1.1, 1.45, 1.8, 2.1]) expect(tail(ink('', '', ...word(c, 22, 20, 0, k)).d), `${c} × ${k}`).toBeLessThan(2);
+  });
 
   it('circles can be mirrored, moved and turned like any other line', () => {
     const at = (d: string) => {

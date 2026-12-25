@@ -4,6 +4,7 @@
  */
 import type { ThemeSet } from '../types';
 import { UO_ITEMS, UO_REAGENTS } from './items';
+import { UO_SIGNS } from './signs';
 import { UO_SPELLS } from './spells';
 
 export { UO_SPELLS };
@@ -15,8 +16,9 @@ export const UO: ThemeSet = {
   title: 'Ultima Online',
   short: 'Ultima Online',
   emoji: '⚔️',
-  hint: 'Oyunun kendi ikonlarının ve item çizimlerinin üstünden çizildi.',
+  hint: 'Büyüler ve eşyalar oyunun ikonlarının üstünden çizildi; amblem ve sözler kendi çizimimiz, oyunun logosu değil.',
   sections: [
+    { id: 'signs', title: 'Amblem ve sözler', jump: 'Amblem', templates: UO_SIGNS },
     { id: 'items', title: 'Eşyalar ve karakterler', jump: 'Eşyalar', templates: UO_ITEMS },
     { id: 'reagents', title: 'Reagentlar', jump: 'Reagentlar', templates: UO_REAGENTS },
     ...CIRCLES.map((name, i) => ({

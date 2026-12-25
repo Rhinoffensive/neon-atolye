@@ -154,14 +154,32 @@ export const jag = (path: string): string => {
 export const ink = (name: string, color: string, ...lines: string[]): TemplatePart =>
   ({ name, color, d: lines.map((l) => (l.startsWith('M') ? l : trace(l))).join('') });
 
-/** Circle of about r pixels around pixel x, y, made to light whole cut units (3 are the least). */
-export const circ = (x: number, y: number, r: number, seamDeg = 90): string => {
-  // 14.3 mm of the circle go to the seam: two caps and the gap between them
-  const units = Math.max(3, Math.round((2 * Math.PI * r * PX - 14.3) / 25));
-  return circle(mm(x), mm(y), r2((25 * units + 14.3) / (2 * Math.PI)), seamDeg);
-};
+/** mm of strip per cut unit */
+const UNIT = 25;
+/** mm of a loop that go to its seam: two caps (8 + 4), the gap (2), and what the planner's polyline cuts off the bends */
+const SEAM = 15;
+/** Length of a loop that lights whole cut units, nearest to the given one (3 units are the least). */
+const wholeLoop = (length: number) => UNIT * Math.max(3, Math.round((length - SEAM) / UNIT)) + SEAM;
+
+/** Circle of about r pixels around pixel x, y, made to light whole cut units. */
+export const circ = (x: number, y: number, r: number, seamDeg = 90): string =>
+  circle(mm(x), mm(y), r2(wholeLoop(2 * Math.PI * r * PX) / (2 * Math.PI)), seamDeg);
 /** Smallest circle the strip can make, R1.3 pixels. */
 export const dot = (x: number, y: number, seamDeg = 90): string => circ(x, y, 0, seamDeg);
+
+/** Arc of a circle from one angle to another, in degrees clockwise from the right. */
+export const arc = (x: number, y: number, r: number, from: number, to: number): string => {
+  const at = (a: number) => `${r2(mm(x + r * Math.cos((a * Math.PI) / 180)))} ${r2(mm(y + r * Math.sin((a * Math.PI) / 180)))}`;
+  return `M${at(from)}A${r2(r * PX)} ${r2(r * PX)} 0 ${Math.abs(to - from) > 180 ? 1 : 0} ${to > from ? 1 : 0} ${at(to)}`;
+};
+
+/** Straight strokes around x, y from radius r0 to r1, one for every angle. */
+export const rays = (x: number, y: number, r0: number, r1: number, ...degs: number[]): string[] =>
+  degs.map((deg) => {
+    const c = Math.cos((deg * Math.PI) / 180);
+    const s = Math.sin((deg * Math.PI) / 180);
+    return `${r2(x + r0 * c)} ${r2(y + r0 * s)}, ${r2(x + r1 * c)} ${r2(y + r1 * s)}`;
+  });
 
 /** Ellipse traced through 12 points. */
 export const oval = (cx: number, cy: number, rx: number, ry: number): string =>
@@ -196,6 +214,35 @@ export const shift = (path: string, dx: number, dy: number, k = 1, deg = 0): str
     })
     .join(',');
 };
+/** Length in mm of path data made of lines and of arcs up to half a circle. */
+const lengthOf = (d: string): number => {
+  let [length, x, y] = [0, 0, 0];
+  for (const [, cmd, args] of d.matchAll(/([MLA])([^MLAZ]*)/g)) {
+    const n = args.trim().split(/[\s,]+/).map(Number);
+    const [X, Y] = n.slice(-2);
+    const chord = Math.hypot(X - x, Y - y);
+    if (cmd === 'L') length += chord;
+    if (cmd === 'A') length += 2 * n[0] * Math.asin(Math.min(1, chord / (2 * n[0])));
+    [x, y] = [X, Y];
+  }
+  return length;
+};
+
+/** A closed path drawn slightly wider or narrower from x = 0 on, so that the loop lights whole cut units. */
+export const whole = (path: string): string => {
+  const wide = (k: number) => path.replace(/(^|,)\s*(-?[\d.]+)/g, (_m, comma: string, x: string) => `${comma}${r2(+x * k)}`);
+  const measure = (k: number) => lengthOf(trace(wide(k)));
+  const goal = wholeLoop(measure(1)) + 0.4;
+  // the length grows almost evenly with the width: a few secant steps are enough
+  let [k0, k1, l0] = [1, 1.05, measure(1)];
+  for (let i = 0; i < 6; i++) {
+    const l1 = measure(k1);
+    if (Math.abs(l1 - goal) < 0.15 || l1 === l0) break;
+    [k0, k1, l0] = [k1, k1 + ((goal - l1) * (k1 - k0)) / (l1 - l0), l1];
+  }
+  return wide(k1);
+};
+
 /** The same path mirrored about x = ax. */
 export const mirrored = (path: string, ax = MID): string =>
   path.startsWith('M')

@@ -5,7 +5,7 @@
  * and power, GREEN for lit signals and enamel.
  */
 import { arc, type NeonTemplate, type TemplatePart } from '../../templates';
-import { AMBER, GREEN, ICE, PX, RED, YELLOW, circ, dot, ink, maker, mirrored, r2, shift } from '../kit';
+import { AMBER, GREEN, ICE, PX, RED, YELLOW, circ, dot, ink, maker, mirrored, r2, rays, shift } from '../kit';
 
 // ---------------------------------------------------------------- moving things about
 
@@ -196,7 +196,7 @@ function pylon(): TemplatePart[] {
 const TOOTH_PITCH = 6.4;
 
 /** Closed gear outline: n teeth of one size, so any two of them mesh; a tooth points to `deg`. */
-function gear(cx: number, cy: number, n: number, deg: number): string {
+export function gear(cx: number, cy: number, n: number, deg: number): string {
   const r = (TOOTH_PITCH * n) / (2 * Math.PI);
   const at = (radius: number, a: number) => `${r2(cx + radius * Math.cos(a))} ${r2(cy + radius * Math.sin(a))}*`;
   const root = r - 1.15;
@@ -209,14 +209,6 @@ function gear(cx: number, cy: number, n: number, deg: number): string {
   }
   return `${points.join(', ')}z`;
 }
-/** Straight strokes around x, y from radius r0 to r1, one for every angle. */
-const rays = (x: number, y: number, r0: number, r1: number, ...degs: number[]): string[] =>
-  degs.map((deg) => {
-    const c = Math.cos((deg * Math.PI) / 180);
-    const s = Math.sin((deg * Math.PI) / 180);
-    return `${r2(x + r0 * c)} ${r2(y + r0 * s)}, ${r2(x + r1 * c)} ${r2(y + r1 * s)}`;
-  });
-
 /** Part of a circle around x, y from angle a0 to a1 (0 = right, clockwise). */
 const bow = (x: number, y: number, r: number, a0: number, a1: number): string => arc((x - 22) * PX, (y - 22) * PX, r * PX, a0, a1);
 

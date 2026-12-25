@@ -41,14 +41,6 @@ function clutch(): TemplatePart[] {
   ];
 }
 
-/** Everybody through the same door. */
-const rush = (): TemplatePart[] => [
-  ink('RUSH', RED, ...word('RUSH', 24, 10, 3.6, 1.75)),
-  ink('Oklar', YELLOW, ...[0, 1, 2, 3, 4].map((i) => shift('0 0, 5 5*, 0 10', 3 + 9 * i, 28))),
-  ink('Hız çizgileri', ICE, '-8 12, -3.4 12', '-11 16.4, -3.4 16.4', '-8 20.8, -3.4 20.8'),
-  ink('Üst çizgi', AMBER, '2 5.4, 46 5.4'),
-];
-
 /** Two boards on one pole, the oldest question in the game. */
 const crossroads = (): TemplatePart[] => [
   ink('A levhası', RED, '34 1*, 8 1*, 0 9.4*, 8 17.8*, 34 17.8*z'),
@@ -133,7 +125,6 @@ export const TACTICAL_SIGNS: NeonTemplate[] = [
   item('ace', 'ACE', '🅰️', 'Beş mermi, beş selam', ace()),
   item('gg', 'GG', '🤝', 'Kazansan da de, kaybetsen de', goodGame()),
   item('bire-bes', '1’e 5', '😤', 'Sakin ol, sadece beş kişi', clutch()),
-  item('rush', 'RUSH', '💨', 'Plan bu, başka plan yok', rush()),
   item('yol-ayrimi', 'A mı B mi?', '🪧', 'Karar ver, süre işliyor', crossroads()),
   item('tuslar', 'Yön Tuşları', '⌨️', 'İleri hep basılı', moveKeys()),
   item('afk', 'AFK', '☕', 'İki dakikaya geliyorum (yarım saat)', away()),
