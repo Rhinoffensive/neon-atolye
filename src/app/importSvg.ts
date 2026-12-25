@@ -102,10 +102,3 @@ export function importSvg(text: string, profileId: string, name: string): PathIt
     host.remove();
   }
 }
-
-/** Scale a stored path about its origin. */
-export function scalePathD(d: string, k: number): string {
-  return flattenPath(d, 0.3)
-    .map((s) => polylineToD(s.pts.map((p) => ({ x: p.x * k, y: p.y * k })), s.closed))
-    .join('');
-}

@@ -12,8 +12,11 @@ export interface Crossing {
   angle: number;
 }
 
-/** All places where centrelines cross (strip cannot pass over itself on the board). */
-export function findCrossings(works: Work[], widthOf: (w: Work) => number): Crossing[] {
+/**
+ * All places where centrelines cross (strip cannot pass over itself on the board): `inner` ones break
+ * a line, `atEnd` ones lie so close to an open end that the end is pulled back instead.
+ */
+export function findCrossings(works: Work[], widthOf: (w: Work) => number): { inner: Crossing[]; atEnd: Crossing[] } {
   const cell = 5;
   const grid = new Map<string, [number, number][]>();
   works.forEach((w, wi) => {
@@ -78,13 +81,14 @@ export function findCrossings(works: Work[], widthOf: (w: Work) => number): Cros
     const m = 2 * widthOf(works[wi]);
     return s < m || s > L - m;
   };
-  const out: Crossing[] = [];
+  const inner: Crossing[] = [];
+  const atEnd: Crossing[] = [];
   for (const c of found) {
-    if (nearEnd(c.a, c.sa) || nearEnd(c.b, c.sb)) continue;
+    const out = nearEnd(c.a, c.sa) || nearEnd(c.b, c.sb) ? atEnd : inner;
     if (out.some((o) => o.a === c.a && o.b === c.b && Math.abs(o.sa - c.sa) < 2 && Math.abs(o.sb - c.sb) < 2)) continue;
     out.push(c);
   }
-  return out;
+  return { inner, atEnd };
 }
 
 /**

@@ -11,6 +11,16 @@ export interface TemplatePart {
   d: string;
   /** RGB controller output the part is wired to (animated templates); none = always lit */
   channel?: Channel;
+  /** the part belongs to a choice of the template: 'set:option' */
+  choice?: string;
+}
+
+/** Something of a drawing that comes in several versions, like the face of a ghost. */
+export interface ChoiceSet {
+  id: string;
+  title: string;
+  /** an option without parts leaves the place empty */
+  options: { id: string; label: string; parts: TemplatePart[] }[];
 }
 
 export interface NeonTemplate {
@@ -18,6 +28,8 @@ export interface NeonTemplate {
   name: string;
   emoji: string;
   parts: TemplatePart[];
+  /** what can be exchanged once the drawing is on the canvas; `parts` holds the options it comes with */
+  choices?: ChoiceSet[];
   /** what the drawing shows (caption in the gallery) */
   tip?: string;
   /** Ultima Online spell: its words of power */

@@ -1,31 +1,14 @@
 import { Fragment, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useStore } from './store';
+import { fitView } from './actions';
 import { TEMPLATES, templateBounds, type NeonTemplate } from '../core/templates';
 import { ANIMATED_TEMPLATES } from '../core/animTemplates';
 import { THEME_SETS, templatesOf, type ThemeSet } from '../core/sets';
 import { flattenPath } from '../core/geom/svgpath';
 import { boundsOf, boundsValid } from '../core/geom/vec';
-import { PRESET_COLORS, defaultProfile, defaultSettings, stockOnHand, uid } from '../core/model/defaults';
+import { defaultSettings, profileFor, uid } from '../core/model/defaults';
 import { stepSeconds } from '../core/controller';
-import type { Doc, PathItem, StripProfile } from '../core/model/types';
-
-/** Strip profile for a colour: reuse one with the same colour, else copy the first profile. */
-function profileFor(d: Doc, color: string): StripProfile {
-  const hit = d.profiles.find((p) => p.color.toLowerCase() === color.toLowerCase());
-  if (hit) return hit;
-  const base = d.profiles[0] ?? defaultProfile();
-  const preset = PRESET_COLORS.find((c) => c.color.toLowerCase() === color.toLowerCase());
-  const prof: StripProfile = {
-    ...base,
-    id: uid('prof'),
-    color,
-    jacketColor: preset?.jacket ?? base.jacketColor,
-    name: `${preset?.name ?? 'Renk'} ${base.width} mm`,
-    stockMm: stockOnHand(preset?.name),
-  };
-  d.profiles.push(prof);
-  return prof;
-}
+import type { Doc, PathItem } from '../core/model/types';
 
 /**
  * Put a template into the design: next to what is there, or (fresh) as a new project of its own.
@@ -55,6 +38,7 @@ export function insertTemplate(t: NeonTemplate, fresh = false): void {
         groupId,
         template: t.id,
         ...(part.channel ? { channel: part.channel } : {}),
+        ...(part.choice ? { choice: part.choice } : {}),
       };
       ids.push(item.id);
       d.items.push(item);
@@ -65,8 +49,9 @@ export function insertTemplate(t: NeonTemplate, fresh = false): void {
     add(d);
     st.replaceDoc(d);
   } else st.update(add);
-  st.set({ selectedItemId: ids[0], selectedPieceId: null, tool: 'select' });
-  setTimeout(() => window.dispatchEvent(new Event('neon:fit')), 250);
+  st.select(ids[0]);
+  st.set({ selectedPieceId: null, tool: 'select', view: 'design' });
+  fitView(250);
 }
 
 /** Preview of a template; the frames of an animated one take turns as on the remote. */
@@ -153,7 +138,7 @@ export function TemplateGallery({ start, onClose }: { start: boolean; onClose: (
         <header>
           <b>{!start ? 'Şablonlar' : set ? `${set.emoji} ${set.title} neonları` : 'Hazır neonlar'}</b>
           <span className="muted small">
-            {start ? 'Bir çizim seç, planı hazır gelsin' : '6 mm şerit için çizildi, hepsi planlayıcıdan hatasız geçer'}
+            {start ? 'Bir çizim seç; rengini, boyunu, parçalarını sen değiştir' : '6 mm şerit için çizildi, hepsi planlayıcıdan hatasız geçer'}
           </span>
           <button className="icon" title="Kapat" onClick={onClose}>
             ✕
@@ -185,7 +170,7 @@ export function TemplateGallery({ start, onClose }: { start: boolean; onClose: (
           </button>
         </div>
         {set ? <ThemeSetView key={set.id} set={set} onPick={pick} /> : <GeneralSet onPick={pick} />}
-        <p className="hint">Ekledikten sonra sol panelde "Grup genişliği" ile boyutlandır; parçalar birlikte taşınır.</p>
+        <p className="hint">Ekledikten sonra köşesinden tutup boyutlandır; seçiliyken bir parçasına dokunursan yalnız onu değiştirirsin.</p>
       </div>
     </div>
   );

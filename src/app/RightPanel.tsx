@@ -3,7 +3,7 @@ import { Bar, Section } from './ui';
 import { fmtCm, fmtLen, shade } from './geomUi';
 import { stepText, cutInstruction, unitsLabel, blindCutLabel } from '../core/plan/bends';
 import type { Doc, Piece, StripProfile, EndKind } from '../core/model/types';
-import { scalePathD } from './importSvg';
+import { scaleItems } from '../core/edit';
 
 const END_TR: Record<EndKind, string> = {
   free: 'serbest',
@@ -14,14 +14,7 @@ const END_TR: Record<EndKind, string> = {
   split: 'bölme',
 };
 
-export function scaleDoc(d: Doc, k: number): void {
-  for (const it of d.items) {
-    it.x = +(it.x * k).toFixed(2);
-    it.y = +(it.y * k).toFixed(2);
-    if (it.kind === 'text') it.capHeight = +(it.capHeight * k).toFixed(1);
-    else it.d = scalePathD(it.d, k);
-  }
-}
+export const scaleDoc = (d: Doc, k: number): void => scaleItems(d.items, k, { x: 0, y: 0 });
 
 export function RightPanel() {
   const plan = useStore((s) => s.plan);

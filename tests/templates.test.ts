@@ -130,22 +130,21 @@ describe('themed sets', () => {
   });
 
   for (const set of THEME_SETS)
-    it(`${set.emoji} ${set.title}: every drawing can be built on its own from the strip on hand`, () => {
-      for (const t of templatesOf(set)) {
+    for (const t of templatesOf(set))
+      it(`${set.title}: ${t.id} can be built on its own from the strip on hand`, () => {
         const doc = templateDoc(t.id);
         for (const p of doc.profiles) {
           const color = PRESET_COLORS.find((c) => c.color === p.color)?.name;
           p.stockMm = stockOnHand(color);
           // a colour that is not on hand would count as a 10 m roll
-          expect(p.stockMm, `${t.id}: ${color}`).toBeLessThan(10000);
+          expect(p.stockMm, color).toBeLessThan(10000);
         }
         const r = planDesign(buildStrokes(doc, new Map()), doc.profiles, doc.settings);
-        expect(r.issues.filter((i) => i.severity === 'error').map((i) => i.message), t.id).toEqual([]);
+        expect(r.issues.filter((i) => i.severity === 'error').map((i) => i.message)).toEqual([]);
         // and fits the 100 x 70 cm board with 5 cm to spare on every side
-        expect(r.bounds.maxX - r.bounds.minX, t.id).toBeLessThan(900);
-        expect(r.bounds.maxY - r.bounds.minY, t.id).toBeLessThan(600);
-      }
-    });
+        expect(r.bounds.maxX - r.bounds.minX).toBeLessThan(900);
+        expect(r.bounds.maxY - r.bounds.minY).toBeLessThan(600);
+      });
 
   it('circles and closed letters light whole cut units: no dark end is left in the loop', () => {
     const profile = defaultProfile({ id: 'P0' });

@@ -5,7 +5,8 @@
  * leather, RED for blood, dark shading and red dye.
  */
 import type { NeonTemplate, TemplatePart } from '../../templates';
-import { AMBER, GREEN, ICE, RED, YELLOW, circ, dot, ink, jag, maker, oval, r2, shift, zoom, zoomed } from '../kit';
+import { AMBER, GREEN, ICE, RED, YELLOW, circ, dot, ink, jag, maker, oval, r2, shift, zoom } from '../kit';
+import { ghostChoices, ghostLook } from './ghost';
 
 // ---------------------------------------------------------------- items
 
@@ -193,8 +194,7 @@ function mage(): TemplatePart[] {
 }
 
 /** The hooded spirit with bare feet, a lantern and the pack it can no longer open. */
-function ghost(): TemplatePart[] {
-  const k = 1.3;
+function ghost(k: number): TemplatePart[] {
   const z = zoom(k);
   return [
     ink(
@@ -212,12 +212,11 @@ function ghost(): TemplatePart[] {
         '23.8 22, 25 27.4, 25.6 30',
         jag('13 37.4, 15.2 36, 17 38.8, 18.8 36.8, 20.6 39.4, 22.4 37, 24.2 39, 26 36.6'),
       ),
-      circ(zoomed(k, 20.1), zoomed(k, 8), 0),
     ),
     ink('Kıvrımlar', RED, ...z('18 16.8, 20 17.4, 22.4 16.8', '18.8 22.6, 17.4 34', '21.4 22.6, 21.8 34.4')),
     ink('Fener', GREEN, ...z('28 20.4*, 32.2 20.4*, 32.4 26.6*, 27.8 26.6*z', '28.8 19, 30.1 17.4, 31.4 19')),
     ink('Alev', YELLOW, ...z('30.1 22.2, 30.1 24.8')),
-    ink('Çanta', AMBER, ...z('28.4 38, 27.8 33.6, 29.4 31.4, 32.4 32.4, 33 37.6, 30.6 39z', '29.4 34.8, 31.4 34.8')),
+    ...ghostLook(k),
   ];
 }
 
@@ -334,7 +333,7 @@ export const UO_ITEMS: NeonTemplate[] = [
   item('halberd', 'Halberd', '🪓', 'Kırmızı saplı baltalı mızrak', halberd()),
   item('kryss', 'Kryss', '🗡️', 'Basamak basamak dalgalı hançer', kryss()),
   item('mage', 'Mage', '🧙', 'Mavi şapka, cübbe, açık kitap', mage()),
-  item('ghost', 'Ghost', '👻', 'Fenerli, kapüşonlu hayalet', ghost()),
+  item('ghost', 'Ghost', '👻', 'Fenerli, kapüşonlu hayalet; yüzü ve çantası değişir', ghost(1.3), ghostChoices(1.3)),
 ];
 
 export const UO_REAGENTS: NeonTemplate[] = [

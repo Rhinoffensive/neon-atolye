@@ -14,7 +14,7 @@ import { polyLength, reversed } from '../geom/polyline';
 import { DS, type Work, joinWorks, makeWork, splitWork } from './work';
 import { processCorners, turnProfile } from './corners';
 import { findCrossings, resolveCrossings } from './crossings';
-import { Clearance, type PG, makePG, pgPoint, pgPolyline, pgTangent, sideSamples, faceSamples } from './clearance';
+import { Clearance, type PG, makePG, passes, pgPoint, pgPolyline, pgTangent, sideSamples, faceSamples } from './clearance';
 import { bendSteps } from './bends';
 import { planWiring } from './wiring';
 import { ledPitchOf } from '../model/defaults';
@@ -74,7 +74,7 @@ export function planDesign(strokes: DesignStroke[], profilesList: StripProfile[]
 
   // 3. crossings
   const widthOf = (w: Work) => profOf(w.profileId).width;
-  const crossings = findCrossings(works, widthOf);
+  const { inner: crossings, atEnd } = findCrossings(works, widthOf);
   works = resolveCrossings(works, crossings, widthOf);
 
   // 4. closed loops become a single piece opened at a seam; long pieces get split
@@ -119,18 +119,28 @@ export function planDesign(strokes: DesignStroke[], profilesList: StripProfile[]
     order.push({ gi: g.idx, atStart: false, pri: g.endKind === 'free' ? 1 : 0 });
   });
   order.sort((a, b) => a.pri - b.pri || a.gi - b.gi || Number(b.atStart) - Number(a.atStart));
-  for (const o of order) {
-    const g = pgs[o.gi];
-    const trimmed = cl.trimEnd(o.gi, o.atStart, Math.max(20, 6 * g.prof.width + 4 * set.clearance));
-    if (trimmed > 0) {
-      if (o.atStart) {
-        g.startFree = false;
-        if (g.startKind === 'free') g.startKind = 'abut';
-      } else {
-        g.endFree = false;
-        if (g.endKind === 'free') g.endKind = 'abut';
-      }
+  const trim = (g: PG, atStart: boolean): boolean => {
+    const trimmed = cl.trimEnd(g.idx, atStart, Math.max(20, 6 * g.prof.width + 4 * set.clearance));
+    if (trimmed <= 0) return false;
+    if (atStart) {
+      g.startFree = false;
+      if (g.startKind === 'free') g.startKind = 'abut';
+    } else {
+      g.endFree = false;
+      if (g.endKind === 'free') g.endKind = 'abut';
     }
+    return true;
+  };
+  for (const o of order) trim(pgs[o.gi], o.atStart);
+  // an end that sticks out so far past the strip it crosses that it is clear of it again: back to this side
+  for (const { p } of atEnd) {
+    const over = pgs.flatMap((g) => passes(g, p).map((s) => ({ g, s, atStart: s - g.lo < g.hi - s, out: Math.min(s - g.lo, g.hi - s) })));
+    if (over.length < 2) continue;
+    const { g, s, atStart } = over.reduce((a, b) => (b.out < a.out ? b : a));
+    const { lo, hi } = g;
+    if (atStart) g.lo = s;
+    else g.hi = s;
+    if (!trim(g, atStart)) Object.assign(g, { lo, hi });
   }
 
   // 8. cut units. The feed end is always cut on a mark (its pads take the wires). If the strip

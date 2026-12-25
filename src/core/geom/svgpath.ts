@@ -260,3 +260,20 @@ export function polylineToD(pts: Vec[], closed = false, prec = 2): string {
   for (let k = 1; k < pts.length; k++) s += `L${f(pts[k].x)} ${f(pts[k].y)}`;
   return closed ? s + 'Z' : s;
 }
+
+/** Path data with every point sent through `to`, which may move, scale, turn or mirror. */
+export const mapPath = (d: string, to: (p: Vec) => Vec): string =>
+  flattenPath(d, 0.3)
+    .map((s) => polylineToD(s.pts.map(to), s.closed))
+    .join('');
+
+/** Path data scaled about its origin. */
+export const scalePath = (d: string, k: number): string => mapPath(d, (p) => ({ x: p.x * k, y: p.y * k }));
+
+/** Path data of every line on its own, in the order of `flattenPath`. */
+export function splitPath(d: string): string[] {
+  const lines = flattenPath(d, 0.3);
+  // a relative move goes on from the line before it: such data is written out as points
+  const own = /m/.test(d.slice(1)) ? [] : d.split(/(?=M)/).filter((s) => flattenPath(s).length === 1);
+  return own.length === lines.length ? own : lines.map((s) => polylineToD(s.pts, s.closed));
+}

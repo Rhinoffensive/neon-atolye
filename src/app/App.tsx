@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState, lazy, Suspense } from 'react';
-import { useStore, type View } from './store';
+import { useEffect, lazy, Suspense } from 'react';
+import { useStore, type Tool, type View } from './store';
+import { deleteSelection, duplicateSelection, fitView, nudgeSelection, stepOut } from './actions';
 import { Canvas } from './Canvas';
+import { DesignTools, LookPicker, PlanStatus } from './DesignTools';
 import { LeftPanel } from './LeftPanel';
 import { RightPanel } from './RightPanel';
+import { ProjectActions } from './ProjectActions';
 import { TemplateGallery } from './TemplateGallery';
-import { newDoc } from '../core/model/defaults';
-import type { Doc } from '../core/model/types';
 import { ArButton } from '../render/xr/ArView';
 
 const Preview = lazy(() => import('../render/Preview'));
@@ -17,14 +18,7 @@ const VIEWS: { id: View; label: string }[] = [
   { id: 'build', label: 'Yapım' },
 ];
 
-function download(name: string, data: BlobPart, type: string) {
-  const url = URL.createObjectURL(new Blob([data], { type }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
-}
+const TOOL_KEYS: Record<string, Tool> = { v: 'select', l: 'line', p: 'pen' };
 
 export function App() {
   const view = useStore((s) => s.view);
@@ -32,10 +26,9 @@ export function App() {
   const gallery = useStore((s) => s.gallery);
   const past = useStore((s) => s.past.length);
   const future = useStore((s) => s.future.length);
-  const { undo, redo, set, update, replaceDoc } = useStore.getState();
-  const openRef = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [panels, setPanels] = useState<'none' | 'left' | 'right'>('none');
+  const panel = useStore((s) => s.panel);
+  const busy = useStore((s) => s.busy);
+  const { undo, redo, set, update } = useStore.getState();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -47,68 +40,36 @@ export function App() {
         return;
       }
       const mod = e.metaKey || e.ctrlKey;
-      if (mod && e.key.toLowerCase() === 'z') {
+      const key = e.key.toLowerCase();
+      if (mod && (key === 'z' || key === 'y')) {
         e.preventDefault();
-        if (e.shiftKey) redo();
+        if (key === 'y' || e.shiftKey) redo();
         else undo();
-      } else if (mod && e.key.toLowerCase() === 'y') {
+      } else if (e.key === 'Escape') stepOut();
+      else if (!mod && key === 'f') fitView();
+      else if (!mod && TOOL_KEYS[key]) set({ tool: TOOL_KEYS[key], view: 'design' });
+      const now = useStore.getState();
+      // the preview and the building steps show the sign, they do not change it
+      if (!now.selectedItemId || now.view === 'preview' || now.view === 'build') return;
+      if (e.key === 'Delete' || e.key === 'Backspace') deleteSelection();
+      else if (mod && key === 'd') {
         e.preventDefault();
-        redo();
-      } else if (e.key === 'Delete' || e.key === 'Backspace') {
-        const id = useStore.getState().selectedItemId;
-        if (id) {
-          update((d) => void (d.items = d.items.filter((i) => i.id !== id)));
-          set({ selectedItemId: null });
-        }
-      } else if (e.key === 'Escape') {
-        set({ selectedItemId: null, selectedPieceId: null, tool: 'select' });
+        duplicateSelection();
       } else if (e.key.startsWith('Arrow')) {
-        const id = useStore.getState().selectedItemId;
-        if (!id) return;
         e.preventDefault();
         const k = e.shiftKey ? 10 : 1;
-        const dx = e.key === 'ArrowLeft' ? -k : e.key === 'ArrowRight' ? k : 0;
-        const dy = e.key === 'ArrowUp' ? -k : e.key === 'ArrowDown' ? k : 0;
-        update((d) => {
-          const it = d.items.find((i) => i.id === id);
-          if (it) {
-            it.x += dx;
-            it.y += dy;
-          }
-        }, `nudge-${id}`);
-      } else if (e.key === 'f') {
-        window.dispatchEvent(new Event('neon:fit'));
+        nudgeSelection(
+          e.key === 'ArrowLeft' ? -k : e.key === 'ArrowRight' ? k : 0,
+          e.key === 'ArrowUp' ? -k : e.key === 'ArrowDown' ? k : 0,
+        );
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [undo, redo, set, update]);
-
-  const exportPdf = async () => {
-    const plan = useStore.getState().plan;
-    if (!plan) return;
-    setBusy('PDF hazırlanıyor…');
-    try {
-      const { buildTemplatePdf } = await import('../core/export/pdf');
-      const { loadPdfFonts } = await import('./pdfFonts');
-      const bytes = buildTemplatePdf(useStore.getState().doc, plan, await loadPdfFonts());
-      download(`${slug(doc.name)}-sablon.pdf`, bytes, 'application/pdf');
-    } catch (e) {
-      console.error(e);
-      alert('PDF oluşturulamadı: ' + e);
-    } finally {
-      setBusy(null);
-    }
-  };
-  const exportSvg = async () => {
-    const plan = useStore.getState().plan;
-    if (!plan) return;
-    const { planToSvg } = await import('../core/export/svg');
-    download(`${slug(doc.name)}-plan.svg`, planToSvg(useStore.getState().doc, plan), 'image/svg+xml');
-  };
+  }, [undo, redo, set]);
 
   return (
-    <div className={`app view-${view} panels-${panels}`}>
+    <div className={`app view-${view} panels-${panel}`}>
       <header className="topbar">
         <div className="brand">
           <span className="logo">◉</span> Neon Atölye
@@ -132,80 +93,42 @@ export function App() {
           <button className="icon" title="Yinele (⇧⌘Z)" disabled={!future} onClick={redo}>
             ↷
           </button>
-          <button className="icon" title="Sığdır (F)" onClick={() => window.dispatchEvent(new Event('neon:fit'))}>
+          <button className="icon" title="Sığdır (F)" onClick={() => fitView()}>
             ⤢
           </button>
           <span className="sep" />
           <ArButton />
-          <button onClick={exportPdf} title="1:1 şablon + yapım föyü">
-            ⬇ PDF
-          </button>
-          <button onClick={exportSvg} title="Plan SVG (lazer/çizim programı için)">
-            ⬇ SVG
-          </button>
-          <button onClick={() => download(`${slug(doc.name)}.neon.json`, JSON.stringify(doc, null, 1), 'application/json')} title="Projeyi kaydet">
-            💾
-          </button>
-          <button onClick={() => openRef.current?.click()} title="Proje aç">
-            📂
-          </button>
-          <button
-            title="Yeni proje"
-            onClick={() => {
-              if (confirm('Yeni proje açılsın mı? (Mevcut proje geri al ile geri gelir.)')) replaceDoc(newDoc());
-            }}
-          >
-            ＋
-          </button>
-          <input
-            ref={openRef}
-            type="file"
-            accept=".json,application/json"
-            hidden
-            onChange={async (e) => {
-              const f = e.target.files?.[0];
-              e.target.value = '';
-              if (!f) return;
-              try {
-                const d = JSON.parse(await f.text()) as Doc;
-                if (d.version !== 1 || !Array.isArray(d.items)) throw new Error('format');
-                replaceDoc(d);
-                setTimeout(() => window.dispatchEvent(new Event('neon:fit')), 300);
-              } catch {
-                alert('Bu dosya bir Neon Atölye projesi değil.');
-              }
-            }}
-          />
-          <span className="mobile-only">
-            <button onClick={() => setPanels(panels === 'left' ? 'none' : 'left')}>☰</button>
-            <button onClick={() => setPanels(panels === 'right' ? 'none' : 'right')}>ℹ</button>
+          <span className="wide-only">
+            <ProjectActions />
+          </span>
+          <span className="narrow-only">
+            <button className={panel === 'left' ? 'on' : ''} title="Proje, öğeler, ölçüler" onClick={() => set({ panel: panel === 'left' ? 'none' : 'left' })}>
+              ☰<span> Menü</span>
+            </button>
+            <button className={panel === 'right' ? 'on' : ''} title="Özet, uyarılar, parçalar" onClick={() => set({ panel: panel === 'right' ? 'none' : 'right' })}>
+              ℹ<span> Özet</span>
+            </button>
           </span>
         </div>
       </header>
       <LeftPanel />
       <main className="stage">
         <Canvas />
+        {view === 'design' && <PlanStatus />}
+        {view === 'design' && <DesignTools />}
         {view === 'preview' && (
           <Suspense fallback={<div className="overlay-msg">Önizleme yükleniyor…</div>}>
             <Preview />
+            <div className="tools">
+              <LookPicker />
+            </div>
           </Suspense>
         )}
         {busy && <div className="overlay-msg">{busy}</div>}
       </main>
       <RightPanel />
+      {panel !== 'none' && <div className="panel-backdrop" onClick={() => set({ panel: 'none' })} />}
       {gallery && <TemplateGallery start={gallery === 'start'} onClose={() => set({ gallery: null })} />}
     </div>
-  );
-}
-
-function slug(s: string): string {
-  return (
-    s
-      .toLocaleLowerCase('tr')
-      .replace(/ı/g, 'i')
-      .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '') || 'tabela'
   );
 }

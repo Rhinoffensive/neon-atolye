@@ -4,7 +4,7 @@
  * first set was drawn over; it fits the strip well: the tightest bend (R12) is about one unit and two
  * strips fit a unit apart.
  */
-import { C, circle, type NeonTemplate, type TemplatePart } from '../templates';
+import { C, circle, type ChoiceSet, type NeonTemplate, type TemplatePart } from '../templates';
 
 // the five strips on hand
 export const AMBER = C.amber;
@@ -243,6 +243,35 @@ export const whole = (path: string): string => {
   return wide(k1);
 };
 
+/** An open line made a little longer or shorter at its free ends, so that it lights whole cut units and no end stays dark. */
+export const fit = (path: string): string => {
+  if (path.startsWith('M') || path.endsWith('z')) return path;
+  const pts = path.split(',');
+  const last = pts.length - 1;
+  const xy = (i: number) => pts[i].replace(/[!*]/, '').trim().split(/\s+/).map(Number);
+  /** end point e pushed away from its neighbour n by d mm */
+  const stretch = (e: number, n: number, d: number) => {
+    const [[x, y], [X, Y]] = [xy(e), xy(n)];
+    const L = Math.hypot(x - X, y - Y);
+    const k = Math.max(0.2, 1 + d / PX / L);
+    pts[e] = `${r2(X + (x - X) * k)} ${r2(Y + (y - Y) * k)}`;
+  };
+  // the strip is cut at sharp points: every run between them is a piece of its own
+  const cuts = [0, ...pts.flatMap((p, i) => (p.includes('!') && i > 0 && i < last ? [i] : [])), last];
+  cuts.slice(1).forEach((to, c) => {
+    const from = cuts[c];
+    const free = [...(from === 0 ? [[0, 1]] : []), ...(to === last ? [[last, last - 1]] : [])];
+    const length = () => lengthOf(trace(pts.slice(from, to + 1).join(',')));
+    // n units light up to 8 mm before the end of the last one; the planner's polyline cuts a little off the bends
+    const goal = UNIT * Math.max(1, Math.round((length() + 8) / UNIT)) - 7.7;
+    for (let i = 0; i < 4 && free.length; i++) {
+      const miss = (goal - length()) / free.length;
+      free.forEach(([e, n]) => stretch(e, n, miss));
+    }
+  });
+  return pts.join(',');
+};
+
 /** The same path mirrored about x = ax. */
 export const mirrored = (path: string, ax = MID): string =>
   path.startsWith('M')
@@ -259,13 +288,18 @@ export const zoom =
 /** Pixel position under `zoom(k)`. */
 export const zoomed = (k: number, v: number) => r2(MID + (v - MID) * k);
 
+/** The parts of one option of a choice, marked so that they can be exchanged later. */
+export const chosen = (set: ChoiceSet, option: string): TemplatePart[] =>
+  set.options.find((o) => o.id === option)!.parts.map((p) => ({ ...p, choice: `${set.id}:${option}` }));
+
 /** Maker of a set's templates: ids start with the prefix of the set. */
 export const maker =
   (prefix: string) =>
-  (id: string, name: string, emoji: string, tip: string, parts: TemplatePart[]): NeonTemplate => ({
+  (id: string, name: string, emoji: string, tip: string, parts: TemplatePart[], choices?: ChoiceSet[]): NeonTemplate => ({
     id: `${prefix}-${id}`,
     name,
     emoji,
     tip,
     parts,
+    ...(choices ? { choices } : {}),
   });

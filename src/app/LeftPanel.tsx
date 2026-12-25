@@ -1,11 +1,15 @@
 import { useRef } from 'react';
 import { useStore } from './store';
+import { addText, duplicateSelection, fitView } from './actions';
+import { ProjectActions } from './ProjectActions';
 import { Num, Section, Select } from './ui';
 import { FONT_LIST } from '../core/text/svgfont';
-import { defaultProfile, defaultText, ledPitchOf, PRESET_COLORS, uid } from '../core/model/defaults';
+import { defaultProfile, ledPitchOf, PRESET_COLORS, uid } from '../core/model/defaults';
 import type { Board, Item, PathItem, StripProfile, TextItem } from '../core/model/types';
 import { BOARD_COLORS, boardMargins, centredBoard, neonBounds } from '../core/board';
-import { importSvg, scalePathD } from './importSvg';
+import { importSvg } from './importSvg';
+import { membersOf, scaleItems } from '../core/edit';
+import { scalePath } from '../core/geom/svgpath';
 import { boundsOf, boundsValid } from '../core/geom/vec';
 
 function itemLabel(it: Item): string {
@@ -17,26 +21,13 @@ export function LeftPanel() {
   const doc = useStore((s) => s.doc);
   const selectedItemId = useStore((s) => s.selectedItemId);
   const tool = useStore((s) => s.tool);
-  const strokes = useStore((s) => s.strokes);
   const update = useStore((s) => s.update);
   const setS = useStore((s) => s.set);
+  const select = useStore((s) => s.select);
   const fileRef = useRef<HTMLInputElement>(null);
+  const scope = useStore((s) => s.scope);
   const sel = doc.items.find((i) => i.id === selectedItemId) ?? null;
-
-  const addText = () => {
-    const b = boundsOf(strokes.map((s) => s.pts));
-    const p = doc.profiles[0];
-    const t = defaultText(p.id, {
-      text: 'Yazı',
-      fontId: 'EMSReadability',
-      x: boundsValid(b) ? b.minX : 0,
-      y: boundsValid(b) ? b.maxY + 160 : 0,
-    });
-    update((d) => {
-      d.items.push(t);
-    });
-    setS({ selectedItemId: t.id, view: 'design' });
-  };
+  const picked = new Set(membersOf(doc.items, { itemId: selectedItemId, scope, line: 0 }).map((i) => i.id));
 
   const onFile = async (f: File) => {
     const text = await f.text();
@@ -48,8 +39,9 @@ export function LeftPanel() {
     update((d) => {
       d.items.push(...items);
     });
-    setS({ selectedItemId: items[0].id });
-    setTimeout(() => window.dispatchEvent(new Event('neon:fit')), 300);
+    select(items[0].id, 'part');
+    setS({ view: 'design', panel: 'none' });
+    fitView(300);
   };
 
   const patchItem = (fn: (it: Item) => void, key?: string) =>
@@ -60,14 +52,25 @@ export function LeftPanel() {
 
   return (
     <aside className="panel left">
+      <div className="narrow-only">
+        <Section title="Proje">
+          <label className="field col">
+            <span className="lbl">Ad</span>
+            <input value={doc.name} onChange={(e) => update((d) => void (d.name = e.target.value), 'docname')} />
+          </label>
+          <div className="btnrow">
+            <ProjectActions labels />
+          </div>
+        </Section>
+      </div>
       <Section title="Öğeler">
         <div className="btnrow">
           <button onClick={addText}>＋ Yazı</button>
-          <button className={tool === 'draw' ? 'on' : ''} onClick={() => setS({ tool: tool === 'draw' ? 'select' : 'draw' })}>
+          <button className={tool === 'pen' ? 'on' : ''} onClick={() => setS({ tool: tool === 'pen' ? 'select' : 'pen', view: 'design', panel: 'none' })}>
             ✎ Çiz
           </button>
           <button onClick={() => fileRef.current?.click()}>⇪ SVG</button>
-          <button className="accent" onClick={() => setS({ gallery: 'pick' })}>
+          <button className="accent" onClick={() => setS({ gallery: 'pick', panel: 'none' })}>
             ★ Şablon
           </button>
           <input
@@ -82,15 +85,17 @@ export function LeftPanel() {
             }}
           />
         </div>
-        {tool === 'draw' && <p className="hint">Tuvalde sürükleyerek çiz. Başladığın yere dönersen kapalı şekil olur.</p>}
         <ul className="items">
           {doc.items.map((it) => {
             const prof = doc.profiles.find((p) => p.id === it.profileId) ?? doc.profiles[0];
             return (
               <li
                 key={it.id}
-                className={it.id === selectedItemId ? 'sel' : ''}
-                onClick={() => setS({ selectedItemId: it.id, selectedPieceId: null })}
+                className={picked.has(it.id) ? 'sel' : ''}
+                onClick={() => {
+                  select(it.id, 'part');
+                  setS({ selectedPieceId: null });
+                }}
               >
                 <span className="dot" style={{ background: prof.color, boxShadow: `0 0 6px ${prof.color}` }} />
                 <span className="name">{itemLabel(it)}</span>
@@ -103,7 +108,7 @@ export function LeftPanel() {
                     update((d) => {
                       d.items = d.items.filter((x) => x.id !== it.id);
                     });
-                    if (it.id === selectedItemId) setS({ selectedItemId: null });
+                    if (it.id === selectedItemId) select(null);
                   }}
                 >
                   ✕
@@ -115,7 +120,7 @@ export function LeftPanel() {
       </Section>
 
       {sel?.groupId && <GroupSection groupId={sel.groupId} />}
-      {sel && (
+      {sel && picked.size === 1 && (
         <Section title={sel.kind === 'text' ? 'Yazı' : 'Çizim'}>
           {sel.kind === 'text' ? <TextProps it={sel} patch={patchItem} /> : <PathProps it={sel} patch={patchItem} />}
           <div className="grid2">
@@ -130,15 +135,7 @@ export function LeftPanel() {
             onChange={(v) => patchItem((it) => void (it.profileId = v))}
           />
           <div className="btnrow">
-            <button
-              onClick={() => {
-                const copy = { ...structuredClone(sel), id: uid(sel.kind === 'text' ? 'txt' : 'path'), y: sel.y + 60 };
-                update((d) => void d.items.push(copy));
-                setS({ selectedItemId: copy.id });
-              }}
-            >
-              Çoğalt
-            </button>
+            <button onClick={duplicateSelection}>Çoğalt</button>
           </div>
         </Section>
       )}
@@ -213,7 +210,7 @@ function PathProps({ it, patch }: { it: PathItem; patch: (fn: (it: Item) => void
           value={Math.round(w * 10) / 10}
           min={5}
           step={5}
-          onChange={(v) => patch((x) => void ((x as PathItem).d = scalePathD((x as PathItem).d, v / w)), 'pw')}
+          onChange={(v) => patch((x) => void ((x as PathItem).d = scalePath((x as PathItem).d, v / w)), 'pw')}
         />
       )}
     </>
@@ -453,7 +450,7 @@ function GroupSection({ groupId }: { groupId: string }) {
   const doc = useStore((s) => s.doc);
   const strokes = useStore((s) => s.strokes);
   const update = useStore((s) => s.update);
-  const setS = useStore((s) => s.set);
+  const select = useStore((s) => s.select);
   const members = doc.items.filter((i) => i.groupId === groupId);
   const ids = new Set(members.map((i) => i.id));
   const b = boundsOf(strokes.filter((s) => ids.has(s.itemId)).map((s) => s.pts));
@@ -462,15 +459,8 @@ function GroupSection({ groupId }: { groupId: string }) {
   const name = members[0]?.kind === 'path' ? members[0].name.split(' · ')[0] : 'Grup';
   const scale = (k: number) =>
     update((d) => {
-      const ms = d.items.filter((i) => i.groupId === groupId);
-      const ax = Math.min(...ms.map((i) => i.x));
-      const ay = Math.min(...ms.map((i) => i.y));
-      for (const it of ms) {
-        it.x = +(ax + (it.x - ax) * k).toFixed(2);
-        it.y = +(ay + (it.y - ay) * k).toFixed(2);
-        if (it.kind === 'text') it.capHeight = +(it.capHeight * k).toFixed(1);
-        else it.d = scalePathD(it.d, k);
-      }
+      // the top left corner stays
+      scaleItems(d.items.filter((i) => i.groupId === groupId), k, { x: b.minX, y: b.minY });
     }, `gscale-${groupId}`);
   return (
     <Section title={`Grup: ${name} (${members.length} parça)`}>
@@ -496,7 +486,7 @@ function GroupSection({ groupId }: { groupId: string }) {
           className="danger"
           onClick={() => {
             update((d) => void (d.items = d.items.filter((i) => i.groupId !== groupId)));
-            setS({ selectedItemId: null, selectedPieceId: null });
+            select(null);
           }}
         >
           Grubu sil

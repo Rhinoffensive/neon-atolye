@@ -170,6 +170,12 @@ describe('planner', () => {
     expect(errors(r)).toHaveLength(0);
   });
 
+  it.each([2, 6, 10])('a line crossed %d mm before its end stops short of the other line', (over) => {
+    const r = planDesign([line(0, 0, 0, 400, 'staff'), line(120, 150, -over, 150, 'arm')], [prof], set);
+    expect(errors(r)).toHaveLength(0);
+    expect(r.pieces).toHaveLength(2);
+    expect(Math.min(...r.pieces.find((p) => p.strokeId === 'arm')!.pts.map((p) => p.x))).toBeGreaterThan(prof.width / 2);
+  });
   it('bend steps read against cut marks', () => {
     const pts: Vec[] = [];
     for (let i = 0; i <= 90; i++) pts.push({ x: 60 * Math.cos((i * Math.PI) / 180), y: 60 * Math.sin((i * Math.PI) / 180) });

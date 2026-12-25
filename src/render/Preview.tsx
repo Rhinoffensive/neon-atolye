@@ -42,7 +42,8 @@ export default function Preview() {
   const anim = useRef<{ t0: number; raf: number } | null>(null);
   const frame = useRef({ time: 0, flicker: 0 });
   const [photoW, setPhotoW] = useState(1200);
-  const [collapsed, setCollapsed] = useState(false);
+  // on a narrow window the settings would cover the sign
+  const [collapsed, setCollapsed] = useState(() => window.innerWidth <= 900);
   const photoRef = useRef<ImageBitmap | null>(null);
   // remote mode: the strips follow a simulated RGB controller
   const [remote, setRemote] = useState(false);

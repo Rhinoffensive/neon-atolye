@@ -1,10 +1,13 @@
 import { create } from 'zustand';
 import { produce } from 'immer';
-import type { Doc, DesignStroke, PlanResult } from '../core/model/types';
+import type { Doc, DesignStroke, Item, PlanResult } from '../core/model/types';
+import { C } from '../core/templates';
 import { newDoc, normalizeDoc } from '../core/model/defaults';
+import { type Scope, take } from '../core/edit';
 
 export type View = 'design' | 'plan' | 'preview' | 'build';
-export type Tool = 'select' | 'draw';
+/** 'line' pulls straight lines, 'pen' follows the hand */
+export type Tool = 'select' | 'line' | 'pen';
 
 interface State {
   doc: Doc;
@@ -13,9 +16,20 @@ interface State {
   lastKey: string | null;
   lastAt: number;
   selectedItemId: string | null;
+  /** how much of the drawing around the selected item is taken along, and which of its lines (scope 'line') */
+  scope: Scope;
+  line: number;
   selectedPieceId: string | null;
   view: View;
   tool: Tool;
+  /** colour of the next line drawn */
+  drawColor: string;
+  /** side panel that is open on a narrow window */
+  panel: 'none' | 'left' | 'right';
+  /** which of the choices of a drawing is open: its faces, its packs … */
+  look: string;
+  /** message over the canvas while something takes its time */
+  busy: string | null;
   /** template gallery: 'start' = the opening screen, 'pick' = opened from the panel */
   gallery: 'start' | 'pick' | null;
   strokes: DesignStroke[];
@@ -32,6 +46,7 @@ interface State {
   replaceDoc: (d: Doc) => void;
   undo: () => void;
   redo: () => void;
+  select: (itemId: string | null, scope?: Scope, line?: number) => void;
   set: (p: Partial<State>) => void;
 }
 
@@ -57,9 +72,15 @@ export const useStore = create<State>((set, get) => ({
   lastKey: null,
   lastAt: 0,
   selectedItemId: null,
+  scope: 'group',
+  line: 0,
   selectedPieceId: null,
-  view: 'plan',
+  view: 'design',
   tool: 'select',
+  drawColor: C.amber,
+  panel: 'none',
+  look: '',
+  busy: null,
   gallery: 'start',
   strokes: [],
   plan: null,
@@ -92,7 +113,8 @@ export const useStore = create<State>((set, get) => ({
   replaceDoc: (raw) => {
     const s = get();
     const d = normalizeDoc(raw);
-    set({ doc: d, past: [...s.past.slice(-80), s.doc], future: [], selectedItemId: null, selectedPieceId: null });
+    set({ doc: d, past: [...s.past.slice(-80), s.doc], future: [], selectedPieceId: null });
+    s.select(null);
   },
   undo: () => {
     const s = get();
@@ -106,8 +128,24 @@ export const useStore = create<State>((set, get) => ({
     if (!next) return;
     set({ doc: next, past: [...s.past, s.doc], future: s.future.slice(1), lastKey: null });
   },
+  select: (selectedItemId, scope = 'group', line = 0) => set({ selectedItemId, scope, line }),
   set: (p) => set(p),
 }));
+
+/**
+ * Change what is selected. A single line of a larger part becomes an item of its own on the way and
+ * stays selected.
+ */
+export function editSelection(fn: (items: Item[], d: Doc) => void, coalesceKey?: string): void {
+  const s = useStore.getState();
+  let own = s.selectedItemId;
+  s.update((d) => {
+    const items = take(d, { itemId: s.selectedItemId, scope: s.scope, line: s.line });
+    if (s.scope === 'line') own = items[0]?.id ?? own;
+    fn(items, d);
+  }, coalesceKey);
+  if (own !== s.selectedItemId) s.select(own, 'line');
+}
 
 // autosave
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -141,7 +179,8 @@ worker.onmessage = (e: MessageEvent) => {
   if (id !== reqId) return; // stale
   if (error) {
     console.error(error);
-    useStore.setState({ planError: error });
+    // new strokes even so: the canvas waits for them after every change
+    useStore.setState((s) => ({ planError: error, strokes: [...s.strokes] }));
     return;
   }
   useStore.setState({ strokes, plan, planMs: ms, planError: null });

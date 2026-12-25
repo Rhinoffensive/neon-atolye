@@ -55,6 +55,8 @@ interface ItemBase {
   channel?: Channel;
   /** id of the gallery template the item was inserted from */
   template?: string;
+  /** the item belongs to a choice of its template: 'set:option' */
+  choice?: string;
 }
 
 /** Output of a 3-channel (RGB) LED controller. */

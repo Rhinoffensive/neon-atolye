@@ -68,6 +68,21 @@ export function pgPolyline(g: PG): Vec[] {
   return out;
 }
 
+/** Arc lengths at which the strip passes over p. */
+export function passes(g: PG, p: Vec): number[] {
+  const out: { s: number; d: number }[] = [];
+  g.base.forEach((q, i) => {
+    const s = g.cum[i];
+    const d = dist(q, p);
+    if (d >= DS || s < g.lo || s > g.hi) return;
+    const last = out[out.length - 1];
+    // neighbouring samples belong to one pass
+    if (!last || s - last.s > 4 * DS) out.push({ s, d });
+    else if (d < last.d) Object.assign(last, { s, d });
+  });
+  return out.map((o) => o.s);
+}
+
 interface Sample {
   p: Vec;
   s: number;

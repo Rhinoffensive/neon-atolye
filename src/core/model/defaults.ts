@@ -1,8 +1,8 @@
-import type { Doc, PathItem, PlanSettings, StripProfile, TextItem } from './types';
+import type { Doc, Item, PathItem, PlanSettings, StripProfile, TextItem } from './types';
 import { boardEqualizer } from '../templates';
 import { BOARD_COLORS, centredBoard } from '../board';
 import { channelForColor } from '../controller';
-import { flattenPath } from '../geom/svgpath';
+import { flattenPath, splitPath } from '../geom/svgpath';
 import { boundsOf } from '../geom/vec';
 
 let counter = 0;
@@ -41,11 +41,28 @@ export function defaultProfile(over: Partial<StripProfile> = {}): StripProfile {
 export const ledPitchOf = (p: Pick<StripProfile, 'cutUnit' | 'ledsPerUnit'>): number =>
   p.cutUnit / Math.max(1, p.ledsPerUnit);
 
+/**
+ * Ghosts from before their face and pack could be exchanged: the ring that was the face becomes a part
+ * of its own, and both get the mark of the option they show (see sets/uo/ghost.ts).
+ */
+const markGhost = (it: Item): Item[] => {
+  if (it.kind !== 'path' || it.template !== 'uo-ghost' || it.choice) return [it];
+  if (it.name === 'Ghost · Çanta') return [{ ...it, choice: 'canta:ilk' }];
+  const lines = it.name === 'Ghost · Hayalet' ? splitPath(it.d) : [];
+  const [ring, ...more] = lines.filter((l) => /z\s*$/i.test(l));
+  if (!ring || more.length) return [it];
+  return [
+    { ...it, d: lines.filter((l) => l !== ring).join('') },
+    { ...it, id: uid('path'), name: 'Ghost · Yüz', d: ring, choice: 'yuz:halka' },
+  ];
+};
+
 /** Bring documents saved by older versions up to date (fills new fields). */
 export function normalizeDoc(d: Doc): Doc {
   const base = defaultProfile();
   return {
     ...d,
+    items: d.items.flatMap(markGhost),
     settings: { ...defaultSettings(), ...d.settings },
     profiles: d.profiles.map((p) => {
       const q = { ...base, ...p };
@@ -119,6 +136,24 @@ const STOCK_ON_HAND: Record<string, number> = {
 
 /** Strip on hand of a preset colour (mm); colours that are not on hand count as a 10 m roll. */
 export const stockOnHand = (colorName?: string): number => (colorName ? STOCK_ON_HAND[colorName] : undefined) ?? 10000;
+
+/** Strip profile for a colour: reuse one with the same colour, else copy the first profile. */
+export function profileFor(d: Doc, color: string): StripProfile {
+  const hit = d.profiles.find((p) => p.color.toLowerCase() === color.toLowerCase());
+  if (hit) return hit;
+  const base = d.profiles[0] ?? defaultProfile();
+  const preset = PRESET_COLORS.find((c) => c.color.toLowerCase() === color.toLowerCase());
+  const prof: StripProfile = {
+    ...base,
+    id: uid('prof'),
+    color,
+    jacketColor: preset?.jacket ?? base.jacketColor,
+    name: `${preset?.name ?? 'Renk'} ${base.width} mm`,
+    stockMm: stockOnHand(preset?.name),
+  };
+  d.profiles.push(prof);
+  return prof;
+}
 
 /** The project the app opens with (and "Yeni proje"): the equalizer for a 100 × 70 cm MDF. */
 export function newDoc(): Doc {
