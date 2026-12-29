@@ -103,9 +103,9 @@ function Card({ t, onPick }: { t: NeonTemplate; onPick: (t: NeonTemplate) => voi
   );
 }
 
-function Grid({ list, onPick }: { list: NeonTemplate[]; onPick: (t: NeonTemplate) => void }) {
+function Grid({ list, columns, onPick }: { list: NeonTemplate[]; columns?: number; onPick: (t: NeonTemplate) => void }) {
   return (
-    <div className="tpl-grid">
+    <div className="tpl-grid" style={columns ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined}>
       {list.map((t) => (
         <Card key={t.id} t={t} onPick={onPick} />
       ))}
@@ -220,7 +220,7 @@ function ThemeSetView({ set, onPick }: { set: ThemeSet; onPick: (t: NeonTemplate
             {s.title}
             {s.note && <span className="muted small">{s.note}</span>}
           </h4>
-          <Grid list={s.templates} onPick={onPick} />
+          <Grid list={s.templates} columns={s.columns} onPick={onPick} />
         </Fragment>
       ))}
     </>

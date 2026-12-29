@@ -6,6 +6,8 @@ export interface SetSection {
   note?: string;
   /** label of the button that jumps to it */
   jump: string;
+  /** cards per row, when those of a row belong together (one bird at three levels of detail) */
+  columns?: number;
   templates: NeonTemplate[];
 }
 

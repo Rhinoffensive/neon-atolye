@@ -15,6 +15,9 @@ import {
 } from '../core/controller';
 import type { Item } from '../core/model/types';
 import { ANIMATED_TEMPLATES } from '../core/animTemplates';
+import { THEME_TEMPLATES } from '../core/sets';
+
+const PLAYABLE = [...ANIMATED_TEMPLATES, ...THEME_TEMPLATES.filter((t) => t.anim)];
 
 /** The keys as they sit on the remote, row by row. */
 const KEYS: { k: Key; label: string; cls?: string; bg?: string }[] = [
@@ -93,7 +96,7 @@ export function Remote({
     : null;
   const wired = doc.items.some((i) => i.channel);
   // animated gallery templates in the design: one button plays each the way it is meant to run
-  const shows = ANIMATED_TEMPLATES.filter((t) => t.anim && doc.items.some((i) => i.template === t.id));
+  const shows = PLAYABLE.filter((t) => doc.items.some((i) => i.template === t.id));
   const over = !!load && CHANNELS.some((c) => load[c] > CONTROLLER.ampsPerChannel);
   // the wiring list starts open only while nothing is wired yet
   const [wiringOpen, setWiringOpen] = useState(!wired);

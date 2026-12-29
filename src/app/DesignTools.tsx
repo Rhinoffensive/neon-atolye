@@ -8,6 +8,7 @@ import {
   addText,
   deleteSelection,
   duplicateSelection,
+  fitChange,
   fitView,
   flipSelection,
   paintSelection,
@@ -93,6 +94,8 @@ export function LookPicker() {
   const t = THEME_TEMPLATES.find((x) => x.id === items.find((i) => i.groupId === groupId && i.template)!.template)!;
   const pick = (option: string) => {
     let stay: string | null = null;
+    // a whole drawing in another size, not just a face or a pack
+    if (option !== open.current && t.parts.every((p) => p.choice)) fitChange();
     update((d) => void (stay = pickChoice(d, groupId, open.set.id, option)));
     // it stays selected as it was, as a whole
     if (now) select(stay);

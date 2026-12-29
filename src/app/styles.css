@@ -1053,6 +1053,7 @@ svg.strip {
 .remote-play button {
   font-size: 12px;
   text-align: left;
+  white-space: normal;
   border-color: var(--accent);
   display: flex;
   flex-wrap: wrap;
@@ -1361,11 +1362,17 @@ button.accent {
 }
 .tpl-card em {
   margin-top: -3px;
+  white-space: pre-line;
   font-size: 11px;
   color: var(--wire);
 }
 .tpl-card small {
   font-size: 10.5px;
+}
+@media (max-width: 480px) {
+  .tpl-card {
+    padding: 8px 4px;
+  }
 }
 /* the opening screen's way back to the last project */
 .tpl-continue {

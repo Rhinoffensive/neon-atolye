@@ -7,6 +7,15 @@ import type { DesignStroke, Doc, Item } from '../core/model/types';
 
 export const fitView = (delay = 0): void => void setTimeout(() => window.dispatchEvent(new Event('neon:fit')), delay);
 
+/** Fit the view once the lines of the change that was just made are there. */
+export function fitChange(): void {
+  const stop = useStore.subscribe((now, before) => {
+    if (now.strokes === before.strokes) return;
+    stop();
+    fitView();
+  });
+}
+
 // ---------------------------------------------------------------- what is selected
 
 export function selected(): { items: Item[]; strokes: DesignStroke[]; bounds: Bounds | null } {

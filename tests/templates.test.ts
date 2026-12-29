@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { TEMPLATES } from '../src/core/templates';
 import { ANIMATED_TEMPLATES } from '../src/core/animTemplates';
 import { THEME_SETS, THEME_TEMPLATES, templatesOf } from '../src/core/sets';
+import { BIRDS } from '../src/core/sets/birds';
+import { LEVELS, effort } from '../src/core/sets/birds/levels';
 import { UO, UO_SPELLS } from '../src/core/sets/uo';
 import { circ, ink, mirrored, shift } from '../src/core/sets/kit';
 import { word } from '../src/core/sets/letters';
@@ -13,6 +15,7 @@ import { rdp } from '../src/core/geom/polyline';
 import type { Doc, PathItem } from '../src/core/model/types';
 
 const ALL = [...ANIMATED_TEMPLATES, ...TEMPLATES, ...THEME_TEMPLATES];
+const MOVING = [...ANIMATED_TEMPLATES, ...THEME_TEMPLATES.filter((t) => t.anim)];
 
 /** Lay a template out as a document: one path item per part, one strip profile per colour. */
 function templateDoc(id: string): Doc {
@@ -65,7 +68,7 @@ describe('templates', () => {
 
   it('animated templates use all three outputs and come with the pattern that plays them', () => {
     expect(ANIMATED_TEMPLATES.length).toBeGreaterThanOrEqual(10);
-    for (const t of ANIMATED_TEMPLATES) {
+    for (const t of MOVING) {
       expect(t.anim, t.id).toBeTruthy();
       const outs = new Set(t.parts.map((p) => p.channel).filter(Boolean));
       expect([...outs].sort(), t.id).toEqual(['B', 'G', 'R']);
@@ -75,8 +78,12 @@ describe('templates', () => {
     expect(new Set(ALL.map((t) => t.id)).size).toBe(ALL.length);
   });
 
+  it('a drawing wired to the outputs of the controller always brings its pattern', () => {
+    for (const t of ALL) expect(t.parts.some((p) => p.channel), t.id).toBe(!!t.anim);
+  });
+
   it('animated templates: every planned piece belongs to one frame (or the always-lit part)', () => {
-    for (const t of ANIMATED_TEMPLATES) {
+    for (const t of MOVING) {
       const doc = templateDoc(t.id);
       const r = planDesign(buildStrokes(doc, new Map()), doc.profiles, doc.settings);
       const frames = new Set(r.pieces.map((p) => doc.items.find((i) => i.id === p.itemId)!.channel ?? '-'));
@@ -111,6 +118,52 @@ describe('Ultima Online set', () => {
       'Earthquake',
     ]);
     for (const s of UO_SPELLS) expect(s.words, s.id).toBeTruthy();
+  });
+});
+
+describe('birds', () => {
+  const [anatolia, nz, moving] = BIRDS.sections;
+
+  it('eight birds of Anatolia and nine of New Zealand stand in the gallery one to a row, simple to detailed', () => {
+    for (const [section, birds] of [[anatolia, 8], [nz, 9]] as const) {
+      expect(section.columns).toBe(LEVELS.length);
+      expect(section.templates.length).toBe(birds * LEVELS.length);
+      section.templates.forEach((t, i) => {
+        const row = section.templates[i - (i % LEVELS.length)];
+        const level = LEVELS[i % LEVELS.length];
+        expect(t.name).toBe(row.name);
+        expect(t.id).toBe(row.id.replace('-sade', `-${level.id}`));
+        expect(t.words?.split('\n')[0], t.id).toBe(level.label);
+        // one set of levels for the whole row: that is what the canvas switches between
+        expect(t.choices!.length, t.id).toBe(1);
+        expect(t.choices![0], t.id).toBe(row.choices![0]);
+      });
+    }
+    expect(moving.templates.every((t) => t.anim)).toBe(true);
+  });
+
+  it('every level takes more pieces and more strip than the one before, and its card says how much', () => {
+    for (const section of [anatolia, nz]) {
+      let before = { pieces: 0, metres: 0 };
+      section.templates.forEach((t, i) => {
+        if (i % LEVELS.length === 0) before = { pieces: 0, metres: 0 };
+        const doc = templateDoc(t.id);
+        const r = planDesign(buildStrokes(doc, new Map()), doc.profiles, doc.settings);
+        const metres = r.stock.reduce((a, s) => a + s.usedMm, 0) / 1000;
+        expect(t.words, t.id).toBe(`${t.words!.split('\n')[0]}\n${effort(r.pieces.length, metres)}`);
+        expect(r.pieces.length, t.id).toBeGreaterThan(before.pieces);
+        expect(metres, t.id).toBeGreaterThan(before.metres);
+        before = { pieces: r.pieces.length, metres };
+      });
+    }
+  });
+
+  it('no strip of a bird ends in a dark tail that shows', () => {
+    for (const t of templatesOf(BIRDS)) {
+      const doc = templateDoc(t.id);
+      for (const p of planDesign(buildStrokes(doc, new Map()), doc.profiles, doc.settings).pieces)
+        expect(p.darkTail, `${t.id} P${p.no}`).toBeLessThan(13);
+    }
   });
 });
 

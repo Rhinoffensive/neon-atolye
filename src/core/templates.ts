@@ -32,7 +32,7 @@ export interface NeonTemplate {
   choices?: ChoiceSet[];
   /** what the drawing shows (caption in the gallery) */
   tip?: string;
-  /** Ultima Online spell: its words of power */
+  /** under the name on the card, line by line: a spell's words of power, a bird's level of detail */
   words?: string;
   /** animated template: the remote pattern and speed that play it, and what it shows */
   anim?: { mode: 'jump3' | 'fade3'; speed: number; tip: string };

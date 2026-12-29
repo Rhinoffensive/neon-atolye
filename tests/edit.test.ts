@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { produce } from 'immer';
+import { ANATOLIAN_BIRDS } from '../src/core/sets/birds/anatolia';
+import { NEW_ZEALAND_BIRDS } from '../src/core/sets/birds/newzealand';
 import { UO_ARMED } from '../src/core/sets/uo/armed';
 import { UO_ITEMS } from '../src/core/sets/uo/items';
 import type { NeonTemplate } from '../src/core/templates';
@@ -139,6 +141,47 @@ describe('faces and packs of the ghosts', () => {
     expect(strokes(doc).filter((s) => s.closed).length).toBe(strokes(old).filter((s) => s.closed).length - 1);
     // and only once
     expect(normalizeDoc(doc).items).toEqual(doc.items);
+  });
+});
+
+describe('levels of detail of the birds', () => {
+  const birds = [...ANATOLIAN_BIRDS, ...NEW_ZEALAND_BIRDS];
+  const levelOf = (t: NeonTemplate) => t.id.split('-')[2];
+  /** the three cards of every bird */
+  const rows = birds.filter((t) => levelOf(t) === 'sade').map((t) => birds.filter((o) => o.choices![0] === t.choices![0]));
+  const same = (a: Doc, b: Doc, what: string, within: number) => {
+    const [p, q] = [box(a), box(b)];
+    for (const side of ['minX', 'minY', 'maxX', 'maxY'] as const) expect(Math.abs(p[side] - q[side]), `${what} ${side}`).toBeLessThan(within);
+  };
+
+  for (const row of rows)
+    it(`${row[0].name}: leafing through the levels on the canvas gives the drawings of its three cards`, () => {
+      expect(row.map(levelOf)).toEqual(['sade', 'orta', 'detayli']);
+      const [simple, middle, detailed] = row;
+      const doc = insert(simple);
+      expect(show(doc)).toEqual({ detay: 'sade' });
+      for (const to of [detailed, middle, simple]) {
+        pickChoice(doc, 'g', 'detay', levelOf(to));
+        expect(show(doc)).toEqual({ detay: levelOf(to) });
+        same(doc, insert(to), to.id, 0.5);
+        expect(errors(doc), to.id).toEqual([]);
+      }
+    });
+
+  it('a bird that was moved, enlarged and mirrored keeps its place, size and side at the next level', () => {
+    const change = (doc: Doc) => {
+      moveItems(doc.items, 40, -25);
+      scaleItems(doc.items, 1.2, { x: 0, y: 0 });
+      flipItems(doc.items, 60);
+    };
+    expect(rows.length).toBe(17);
+    for (const [simple, , detailed] of rows) {
+      const [doc, want] = [insert(simple), insert(detailed)];
+      change(doc);
+      pickChoice(doc, 'g', 'detay', 'detayli');
+      change(want);
+      same(doc, want, simple.id, 1);
+    }
   });
 });
 
